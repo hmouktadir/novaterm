@@ -76,8 +76,10 @@ Un panneau s'ouvre à droite du terminal, **sur la même connexion** : aucun nou
 
 <p align="center"><img src="docs/screenshots/04-sftp.png" alt="Panneau SFTP à droite du terminal avec liste de fichiers et transferts" width="900" /></p>
 
-- **Glisser-déposer** depuis l'Explorateur Windows pour envoyer des fichiers.
-- Double-clic pour **télécharger**, avec barres de progression.
+- **Glisser-déposer** depuis l'Explorateur Windows pour envoyer des fichiers **ou des dossiers entiers** (sous-dossiers compris).
+- Double-clic pour **télécharger** un fichier ; clic droit → « Télécharger le dossier… » pour un dossier complet. Barres de progression.
+- ✏️ **Édition directe** : clic droit → « Modifier » ouvre le fichier dans ton éditeur ; **chaque enregistrement est renvoyé automatiquement** sur le serveur.
+  Les fichiers qui s'exécuteraient au lieu de s'ouvrir (`.js`, `.bat`, `.ps1`…) sont ouverts dans le Bloc-notes, par sécurité.
 - Nouveau dossier, **renommer** (`F2`), **supprimer** (`Suppr`, avec confirmation), copier le chemin.
 - « Ouvrir dans le terminal » : fait un `cd` vers le dossier affiché.
 

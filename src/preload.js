@@ -45,7 +45,8 @@ contextBridge.exposeInMainWorld('api', {
   sftpDelete: (id, p, recursive) => ipcRenderer.invoke('sftp:delete', id, p, recursive),
   sftpDownload: (id, remote) => ipcRenderer.invoke('sftp:download', id, remote),
   sftpUpload: (id, dir, paths, overwrite) => ipcRenderer.invoke('sftp:upload', id, dir, paths, overwrite),
-  sftpUploadPick: (id, dir) => ipcRenderer.invoke('sftp:uploadPick', id, dir),
+  sftpUploadPick: (id, dir, folders) => ipcRenderer.invoke('sftp:uploadPick', id, dir, !!folders),
+  sftpEdit: (id, remote) => ipcRenderer.invoke('sftp:edit', id, remote),
   onTransfer: (cb) => ipcRenderer.on('sftp:transfer', (_e, t) => cb(t)),
   // Chemin local d'un fichier glissé depuis Windows
   pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },

@@ -1,5 +1,5 @@
 // NovaTerm — processus principal (Electron)
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, clipboard, Menu, session, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, clipboard, Menu, session, powerMonitor, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -624,6 +624,7 @@ handleU('ssh:connect', (_e, opts) => {
   });
   client.on('error', (err) => { logLine('[ssh erreur]', hostId, err.message); send('ssh:status', 'error', err.message); });
   client.on('close', () => {
+    stopEditing(id);
     for (const done of [...conn.asks]) done(null);
     conns.delete(id);
     cfg.password = cfg.passphrase = c.password = c.passphrase = undefined;
@@ -734,9 +735,9 @@ handleS('sftp:delete', async (_e, connId, p, recursive) => {
 });
 
 // ---------- Transferts (progression envoyée à l'interface) ----------
-function startTransfer({ kind, connId, name, remote, local, run, cleanupOnError }) {
+function startTransfer({ kind, connId, name, remote, local, run, cleanupOnError, count = 1, edit = false }) {
   const id = crypto.randomUUID();
-  const info = { id, kind, connId, name, remote, local, transferred: 0, total: 0, state: 'running', error: null };
+  const info = { id, kind, connId, name, remote, local, count, edit, transferred: 0, total: 0, state: 'running', error: null };
   const push = () => { if (win && !win.isDestroyed()) win.webContents.send('sftp:transfer', { ...info }); };
   let last = 0;
   push();
@@ -745,19 +746,102 @@ function startTransfer({ kind, connId, name, remote, local, run, cleanupOnError 
     const now = Date.now();
     if (now - last > 120) { last = now; push(); }
   }).then(() => { info.state = 'done'; info.transferred = info.total || info.transferred; push(); },
-    (e) => { info.state = 'error'; info.error = sftpError(e).message; if (cleanupOnError) cleanupOnError(); push(); });
+    (e) => { info.state = 'error'; info.error = sftpError(e).message; logLine('[sftp erreur]', name, info.error); if (cleanupOnError) cleanupOnError(); push(); });
   return id;
 }
 
+const MAX_TREE_FILES = 10000;
+let dlDirCache = null;
+function downloadsDir() {
+  if (!dlDirCache) { try { dlDirCache = app.getPath('downloads'); } catch { dlDirCache = os.homedir(); } } // dossier Téléchargements absent
+  return dlDirCache;
+}
+// Nom de fichier distant → nom valide sous Windows (et jamais « .. »)
+function safeLocalName(n) {
+  const s = String(n).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '');
+  return !s || s === '.' || s === '..' ? '_' : s;
+}
+function uniqueLocalPath(p) {
+  if (!fs.existsSync(p)) return p;
+  const ext = path.extname(p), base = p.slice(0, p.length - ext.length);
+  for (let i = 2; i < 1000; i++) { const c = `${base} (${i})${ext}`; if (!fs.existsSync(c)) return c; }
+  throw new Error('Impossible de trouver un nom libre');
+}
+
+// Parcours d'un dossier local (liens symboliques ignorés)
+function walkLocal(root) {
+  const files = [], dirs = [];
+  let bytes = 0;
+  (function rec(dir, rel) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.isSymbolicLink()) continue;
+      const abs = path.join(dir, ent.name), r = rel ? `${rel}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) { dirs.push(r); rec(abs, r); }
+      else if (ent.isFile()) {
+        const size = fs.statSync(abs).size;
+        files.push({ abs, rel: r, size }); bytes += size;
+        if (files.length > MAX_TREE_FILES) throw new Error(`Dossier trop volumineux (plus de ${MAX_TREE_FILES} fichiers)`);
+      }
+    }
+  })(root, '');
+  return { files, dirs, bytes };
+}
+// Parcours d'un dossier distant (liens symboliques ignorés)
+async function walkRemote(s, root) {
+  const files = [], dirs = [];
+  let bytes = 0;
+  async function rec(dir, rel) {
+    for (const it of await sftpCall(s, 'readdir', dir)) {
+      if (it.filename === '.' || it.filename === '..') continue;
+      const k = kindOf(it.attrs.mode), r = rel ? `${rel}/${it.filename}` : it.filename;
+      if (k === 'dir') { dirs.push(r); await rec(P.join(dir, it.filename), r); }
+      else if (k === 'file') {
+        files.push({ abs: P.join(dir, it.filename), rel: r, size: it.attrs.size || 0 }); bytes += it.attrs.size || 0;
+        if (files.length > MAX_TREE_FILES) throw new Error(`Dossier trop volumineux (plus de ${MAX_TREE_FILES} fichiers)`);
+      }
+    }
+  }
+  await rec(root, '');
+  return { files, dirs, bytes };
+}
+async function ensureRemoteDir(s, p) {
+  try { await sftpCall(s, 'mkdir', p); }
+  catch (e) { const st = await sftpCall(s, 'stat', p).catch(() => null); if (!st || kindOf(st.mode) !== 'dir') throw e; }
+}
+
+// ---------- Téléchargement (fichier ou dossier complet) ----------
+async function downloadDir(s, connId, remote) {
+  const name = P.basename(remote);
+  const r = await dialog.showOpenDialog(win, { title: `Télécharger le dossier « ${name} » dans…`, defaultPath: downloadsDir(), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths?.length) return null;
+  const dest = uniqueLocalPath(path.join(r.filePaths[0], safeLocalName(name)));
+  const tree = await walkRemote(s, remote);
+  // Chaque chemin local doit rester DANS le dossier de destination
+  const target = (rel) => {
+    const p = path.join(dest, ...rel.split('/').map(safeLocalName));
+    if (!p.startsWith(dest + path.sep) && p !== dest) throw new Error('Chemin distant invalide');
+    return p;
+  };
+  return startTransfer({
+    kind: 'down', connId, name: `${name}/`, remote, local: dest, count: tree.files.length,
+    run: async (step) => {
+      fs.mkdirSync(dest, { recursive: true });
+      for (const d of tree.dirs) fs.mkdirSync(target(d), { recursive: true });
+      let done = 0;
+      for (const f of tree.files) {
+        await sftpCall(s, 'fastGet', f.abs, target(f.rel), { step: (t) => step(done + t, 0, tree.bytes) });
+        done += f.size; step(done, 0, tree.bytes);
+      }
+    },
+  });
+}
 handleS('sftp:download', async (_e, connId, remote) => {
   const s = await getSftp(connId);
   if (!validRemote(remote)) throw new Error('Chemin invalide');
   const st = await sftpCall(s, 'stat', remote);
-  if (kindOf(st.mode) === 'dir') throw new Error('Le téléchargement de dossiers complets n\'est pas encore pris en charge');
+  if (kindOf(st.mode) === 'dir') return downloadDir(s, connId, remote);
   const name = P.basename(remote);
-  let dlDir;
-  try { dlDir = app.getPath('downloads'); } catch { dlDir = os.homedir(); } // dossier Téléchargements absent
-  const r = await dialog.showSaveDialog(win, { title: `Télécharger « ${name} »`, defaultPath: path.join(dlDir, name) });
+  const r = await dialog.showSaveDialog(win, { title: `Télécharger « ${name} »`, defaultPath: path.join(downloadsDir(), safeLocalName(name)) });
   if (r.canceled || !r.filePath) return null;
   const local = r.filePath;
   return startTransfer({
@@ -767,30 +851,113 @@ handleS('sftp:download', async (_e, connId, remote) => {
   });
 });
 
-// Envoi : les chemins locaux viennent soit d'une fenêtre de choix (ouverte ici), soit d'un glisser-déposer
+// ---------- Envoi (fichiers et dossiers) ----------
+// Les chemins locaux viennent soit d'une fenêtre de choix (ouverte ici), soit d'un glisser-déposer
 async function uploadFiles(connId, dir, localPaths, overwrite) {
   const s = await getSftp(connId);
   if (!validRemote(dir)) throw new Error('Chemin invalide');
   if (!Array.isArray(localPaths) || localPaths.length > 200) throw new Error('Liste de fichiers invalide');
-  const files = [], skipped = [];
+  const files = [], folders = [], skipped = [];
   for (const p of localPaths) {
     if (!isStr(p, 4096) || !path.isAbsolute(p)) continue;
-    try { if (fs.statSync(p).isFile()) files.push(p); else skipped.push(path.basename(p)); } catch { skipped.push(path.basename(p)); }
+    try {
+      const st = fs.statSync(p);
+      if (st.isFile()) files.push(p); else if (st.isDirectory()) folders.push(p); else skipped.push(path.basename(p));
+    } catch { skipped.push(path.basename(p)); }
   }
   if (!overwrite) {
     const conflicts = [];
-    for (const p of files) { try { await sftpCall(s, 'stat', P.join(dir, path.basename(p))); conflicts.push(path.basename(p)); } catch {} }
-    if (conflicts.length) return { conflicts, files, skipped };
+    for (const p of [...files, ...folders]) { try { await sftpCall(s, 'stat', P.join(dir, path.basename(p))); conflicts.push(path.basename(p)); } catch {} }
+    if (conflicts.length) return { conflicts, files: [...files, ...folders], skipped };
   }
-  const ids = files.map((local) => {
+  let started = 0;
+  for (const local of files) {
     const name = path.basename(local), remote = P.join(dir, name);
-    return startTransfer({ kind: 'up', connId, name, remote, local, run: (step) => sftpCall(s, 'fastPut', local, remote, { step }) });
-  });
-  return { started: ids.length, skipped };
+    startTransfer({ kind: 'up', connId, name, remote, local, run: (step) => sftpCall(s, 'fastPut', local, remote, { step }) });
+    started++;
+  }
+  for (const local of folders) {
+    const tree = walkLocal(local);
+    const name = path.basename(local), root = P.join(dir, name);
+    startTransfer({
+      kind: 'up', connId, name: `${name}/`, remote: root, local, count: tree.files.length,
+      run: async (step) => {
+        await ensureRemoteDir(s, root);
+        for (const d of tree.dirs) await ensureRemoteDir(s, P.join(root, d));
+        let done = 0;
+        for (const f of tree.files) {
+          await sftpCall(s, 'fastPut', f.abs, P.join(root, f.rel), { step: (t) => step(done + t, 0, tree.bytes) });
+          done += f.size; step(done, 0, tree.bytes);
+        }
+      },
+    });
+    started++;
+  }
+  return { started, skipped };
 }
 handleS('sftp:upload', (_e, connId, dir, localPaths, overwrite) => uploadFiles(connId, dir, localPaths, !!overwrite));
-handleS('sftp:uploadPick', async (_e, connId, dir) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Envoyer des fichiers', properties: ['openFile', 'multiSelections'] });
+handleS('sftp:uploadPick', async (_e, connId, dir, folders) => {
+  const r = await dialog.showOpenDialog(win, folders
+    ? { title: 'Envoyer un dossier', properties: ['openDirectory', 'multiSelections'] }
+    : { title: 'Envoyer des fichiers', properties: ['openFile', 'multiSelections'] });
   if (r.canceled || !r.filePaths.length) return null;
   return uploadFiles(connId, dir, r.filePaths, false);
 });
+
+// ---------- Édition directe ----------
+// Le fichier est copié dans un dossier temporaire et ouvert dans l'éditeur de Windows ;
+// chaque enregistrement est renvoyé automatiquement sur le serveur.
+const editing = new Map(); // chemin local -> { connId, remote, timer }
+const EDIT_ROOT = () => path.join(app.getPath('temp'), 'novaterm-edit');
+const EDIT_MAX = 20 * 1024 * 1024;
+// Extensions qui s'EXÉCUTERAIENT au lieu de s'ouvrir : on les ouvre dans le Bloc-notes
+const RISKY_EXT = /\.(exe|com|bat|cmd|scr|pif|msi|msp|js|jse|vbs|vbe|wsf|wsh|ps1|psm1|hta|cpl|jar|lnk|reg|url|scf|msc|vb|ws|appref-ms|application|gadget|sh|py|pl|rb)$/i;
+
+function stopEditing(connId) {
+  for (const [local, e] of editing) {
+    if (connId && e.connId !== connId) continue;
+    fs.unwatchFile(local);
+    clearTimeout(e.timer);
+    editing.delete(local);
+    try { fs.rmSync(path.dirname(local), { recursive: true, force: true }); } catch {}
+  }
+}
+app.on('will-quit', () => { stopEditing(null); try { fs.rmSync(EDIT_ROOT(), { recursive: true, force: true }); } catch {} });
+
+handleS('sftp:edit', async (_e, connId, remote) => {
+  const s = await getSftp(connId);
+  if (!validRemote(remote)) throw new Error('Chemin invalide');
+  const st = await sftpCall(s, 'stat', remote);
+  if (kindOf(st.mode) === 'dir') throw new Error('Impossible de modifier un dossier');
+  if (st.size > EDIT_MAX) throw new Error('Fichier trop gros pour l\'édition directe (20 Mo maximum)');
+  for (const [l, e] of editing) if (e.connId === connId && e.remote === remote) { await openInEditor(l); return { local: l, already: true }; }
+
+  const name = safeLocalName(P.basename(remote));
+  const dir = path.join(EDIT_ROOT(), crypto.randomUUID());
+  fs.mkdirSync(dir, { recursive: true });
+  const local = path.join(dir, name);
+  await sftpCall(s, 'fastGet', remote, local);
+  const entry = { connId, remote, timer: null };
+  editing.set(local, entry);
+  // Surveillance : à chaque enregistrement (date ou taille modifiée), renvoi sur le serveur
+  fs.watchFile(local, { interval: 700 }, (cur, prev) => {
+    if (cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      if (!conns.get(connId)) return stopEditing(connId);
+      logLine('[sftp édition] renvoi', remote);
+      startTransfer({ kind: 'up', connId, name: P.basename(remote), remote, local, edit: true, run: (step) => sftpCall(s, 'fastPut', local, remote, { step }) });
+    }, 400);
+  });
+  const editor = await openInEditor(local);
+  logLine('[sftp édition] ouvert', remote, editor);
+  return { local, editor };
+});
+async function openInEditor(local) {
+  if (!RISKY_EXT.test(local)) {
+    const err = await shell.openPath(local);
+    if (!err) return 'default';
+  }
+  require('child_process').spawn('notepad.exe', [local], { detached: true, stdio: 'ignore' }).unref();
+  return 'notepad';
+}

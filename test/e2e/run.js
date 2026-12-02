@@ -32,8 +32,15 @@ const DOWNLOAD_TO = path.join(TMP, 'telecharge.txt');
 
 const { app, dialog } = require('electron');
 app.setPath('userData', USERDATA);
-// La fenêtre « Enregistrer sous » est remplacée par un chemin fixe pendant les tests
+// Les fenêtres de choix de Windows sont remplacées par des chemins fixes pendant les tests
 dialog.showSaveDialog = async () => ({ canceled: false, filePath: DOWNLOAD_TO });
+const DOWNLOAD_DIR = path.join(TMP, 'telechargements');
+fs.mkdirSync(DOWNLOAD_DIR);
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [DOWNLOAD_DIR] });
+// L'éditeur n'est pas réellement ouvert pendant les tests
+const { shell } = require('electron');
+const opened = [];
+shell.openPath = async (p) => { opened.push(p); return ''; };
 const { utils } = require('ssh2');
 const { startServer } = require('./ssh-server');
 
@@ -295,6 +302,70 @@ test('sftp — télécharger un fichier', async () => {
   assert.equal(fs.readFileSync(DOWNLOAD_TO, 'utf8'), 'Salut NovaTerm');
   await waitFor(`[...document.querySelectorAll('.term-pane.active .tr.done')].length > 0`, 5000, 'transfert affiché');
   assert.ok(before >= 0);
+});
+
+const waitFile = async (f, content, t = 10000) => {
+  const end = Date.now() + t;
+  while (Date.now() < end) { try { if (fs.readFileSync(f, 'utf8') === content) return; } catch {} await sleep(80); }
+  throw new Error(`Fichier attendu non obtenu : ${f}`);
+};
+
+test('sftp — envoyer un dossier complet (avec sous-dossiers)', async () => {
+  const cid = await js(`state.tabs.get(state.active).connId`);
+  const local = path.join(TMP, 'projet');
+  fs.mkdirSync(path.join(local, 'src', 'lib'), { recursive: true });
+  fs.mkdirSync(path.join(local, 'vide'));
+  fs.writeFileSync(path.join(local, 'index.html'), '<h1>ok</h1>');
+  fs.writeFileSync(path.join(local, 'src', 'app.js'), 'console.log(1)');
+  fs.writeFileSync(path.join(local, 'src', 'lib', 'util.js'), 'module.exports = 2');
+  const r = await js(`api.sftpUpload('${cid}', '/', [${JSON.stringify(local)}], false)`);
+  assert.equal(r.started, 1);
+  await waitFile(path.join(SFTP_ROOT, 'projet', 'src', 'lib', 'util.js'), 'module.exports = 2');
+  assert.equal(fs.readFileSync(path.join(SFTP_ROOT, 'projet', 'index.html'), 'utf8'), '<h1>ok</h1>');
+  assert.ok(fs.statSync(path.join(SFTP_ROOT, 'projet', 'vide')).isDirectory(), 'les dossiers vides sont aussi créés');
+  await waitFor(`[...transfers.values()].some(t => t.name === 'projet/' && t.state === 'done' && t.count === 3)`, 5000, 'transfert du dossier terminé');
+  assert.deepEqual((await js(`api.sftpUpload('${cid}', '/', [${JSON.stringify(local)}], false)`)).conflicts, ['projet']);
+});
+
+test('sftp — télécharger un dossier complet', async () => {
+  const cid = await js(`state.tabs.get(state.active).connId`);
+  await js(`api.sftpDownload('${cid}', '/projet')`);
+  await waitFile(path.join(DOWNLOAD_DIR, 'projet', 'src', 'app.js'), 'console.log(1)');
+  assert.equal(fs.readFileSync(path.join(DOWNLOAD_DIR, 'projet', 'src', 'lib', 'util.js'), 'utf8'), 'module.exports = 2');
+  // Deuxième téléchargement : un nouveau nom, rien n'est écrasé
+  await js(`api.sftpDownload('${cid}', '/projet')`);
+  await waitFile(path.join(DOWNLOAD_DIR, 'projet (2)', 'index.html'), '<h1>ok</h1>');
+});
+
+test('sftp — édition directe : chaque enregistrement est renvoyé sur le serveur', async () => {
+  const cid = await js(`state.tabs.get(state.active).connId`);
+  const r = await js(`api.sftpEdit('${cid}', '/bonjour.txt')`);
+  assert.equal(r.editor, 'default');
+  assert.ok(opened.includes(r.local), "le fichier doit être ouvert dans l'éditeur");
+  assert.equal(fs.readFileSync(r.local, 'utf8'), 'Salut NovaTerm');
+  await sleep(800);
+  fs.writeFileSync(r.local, 'Modifié dans mon éditeur');
+  await waitFile(path.join(SFTP_ROOT, 'bonjour.txt'), 'Modifié dans mon éditeur');
+  await sleep(900);
+  fs.writeFileSync(r.local, 'Deuxième enregistrement');
+  await waitFile(path.join(SFTP_ROOT, 'bonjour.txt'), 'Deuxième enregistrement');
+});
+
+test('sftp — édition directe : un fichier exécutable ne s\'ouvre jamais directement', async () => {
+  fs.writeFileSync(path.join(SFTP_ROOT, 'piege.js'), 'WScript.Echo(1)');
+  const cid = await js(`state.tabs.get(state.active).connId`);
+  const before = opened.length;
+  // On intercepte le lancement du Bloc-notes (rien ne s'ouvre réellement)
+  const cp = require('child_process');
+  const realSpawn = cp.spawn;
+  const spawned = [];
+  cp.spawn = (cmd, args) => { spawned.push([cmd, ...args]); return { unref() {} }; };
+  try {
+    const r = await js(`api.sftpEdit('${cid}', '/piege.js')`);
+    assert.equal(r.editor, 'notepad');
+    assert.equal(opened.length, before, "ne doit pas passer par l'ouverture par défaut de Windows");
+    assert.equal(spawned[0]?.[0], 'notepad.exe');
+  } finally { cp.spawn = realSpawn; }
 });
 
 test('sftp — fermer le panneau rend toute la place au terminal', async () => {

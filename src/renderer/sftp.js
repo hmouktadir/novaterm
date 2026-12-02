@@ -15,6 +15,7 @@ const SI = {
   eye: sico('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'),
   close: sico('<path d="M18 6 6 18M6 6l12 12"/>'),
   ok: sico('<path d="M20 6 9 17l-5-5"/>'),
+  edit: sico('<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>'),
   err: sico('<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'),
 };
 
@@ -251,9 +252,10 @@ function renderTransfers(tab) {
   for (const t of mine.slice(-6)) {
     const pct = t.total ? Math.round((t.transferred / t.total) * 100) : t.state === 'done' ? 100 : 0;
     const ico = el('span', { class: 'tr-ico ' + t.state });
-    ico.innerHTML = t.state === 'done' ? SI.ok : t.state === 'error' ? SI.err : t.kind === 'up' ? SI.upload : SI.download;
+    ico.innerHTML = t.state === 'done' ? SI.ok : t.state === 'error' ? SI.err : t.edit ? SI.edit : t.kind === 'up' ? SI.upload : SI.download;
     const bar = el('div', { class: 'tr-bar' }, el('i', { style: `width:${pct}%` }));
-    const info = t.state === 'error' ? t.error : t.state === 'done' ? (t.kind === 'up' ? 'Envoyé' : 'Téléchargé') + ` · ${humanSize(t.total || t.transferred)}` : `${pct} % · ${humanSize(t.transferred)} / ${humanSize(t.total)}`;
+    const files = t.count > 1 ? ` · ${t.count} fichiers` : '';
+    const info = t.state === 'error' ? t.error : t.state === 'done' ? (t.edit ? 'Enregistré sur le serveur' : t.kind === 'up' ? 'Envoyé' : 'Téléchargé') + ` · ${humanSize(t.total || t.transferred)}${files}` : `${pct} % · ${humanSize(t.transferred)} / ${humanSize(t.total)}${files}`;
     box.append(el('div', { class: 'tr ' + t.state, title: t.kind === 'up' ? `${t.local} → ${t.remote}` : `${t.remote} → ${t.local}` },
       ico, el('div', { class: 'tr-main' }, el('div', { class: 'tr-name' }, t.name), bar, el('div', { class: 'tr-info' }, info))));
   }
@@ -283,14 +285,23 @@ function openEntry(tab, en) {
 async function sftpDownload(tab, remote) {
   try { await api.sftpDownload(tab.connId, remote); } catch (e) { toast(cleanErr(e), 'error'); }
 }
-async function sftpUploadPick(tab) {
+async function sftpUploadPick(tab, folders = false) {
   const sf = tab.sftp;
   if (!sf.path) return;
-  try { uploadResult(tab, sf.path, await api.sftpUploadPick(tab.connId, sf.path)); } catch (e) { toast(cleanErr(e), 'error'); }
+  try { uploadResult(tab, sf.path, await api.sftpUploadPick(tab.connId, sf.path, folders)); } catch (e) { toast(cleanErr(e), 'error'); }
+}
+// Édition directe : ouvre le fichier dans l'éditeur de Windows, chaque enregistrement est renvoyé
+async function sftpEdit(tab, en) {
+  const p = pjoin(tab.sftp.path, en.name);
+  try {
+    const r = await api.sftpEdit(tab.connId, p);
+    toast(r.already ? `« ${en.name} » est déjà ouvert dans l'éditeur`
+      : `« ${en.name} » ouvert dans ${r.editor === 'notepad' ? 'le Bloc-notes' : 'ton éditeur'} — chaque enregistrement est renvoyé sur le serveur`, 'ok');
+  } catch (e) { toast(cleanErr(e), 'error'); }
 }
 async function uploadResult(tab, dir, r) {
   if (!r) return;
-  if (r.skipped?.length) toast(`Ignoré (dossiers non pris en charge) : ${r.skipped.join(', ')}`, 'error');
+  if (r.skipped?.length) toast(`Ignoré (élément illisible) : ${r.skipped.join(', ')}`, 'error');
   if (r.conflicts?.length) {
     const shown = r.conflicts.slice(0, 12).join('\n') + (r.conflicts.length > 12 ? `\n… (+${r.conflicts.length - 12})` : '');
     const ok = await askUser({ title: 'Remplacer des fichiers ?', text: `${r.conflicts.length} fichier(s) existent déjà dans ${dir} :`, preview: shown, ok: 'Remplacer', danger: true });
@@ -342,7 +353,8 @@ function entryMenu(tab, en) {
   const dir = isDirEntry(en);
   return [
     [dir ? 'Ouvrir' : 'Télécharger…', () => openEntry(tab, en)],
-    ...(dir ? [['Ouvrir dans le terminal', () => sendCd(tab, p)]] : []),
+    ...(dir ? [['Télécharger le dossier…', () => sftpDownload(tab, p)], ['Ouvrir dans le terminal', () => sendCd(tab, p)]]
+      : [['Modifier (édition directe)', () => sftpEdit(tab, en)]]),
     ['Renommer… (F2)', () => sftpRename(tab, en)],
     ['Copier le chemin', () => { api.writeClipboard(p); toast('Chemin copié'); }],
     ['—'],
@@ -354,6 +366,7 @@ function folderMenu(tab) {
   return [
     ['Nouveau dossier…', () => sftpMkdir(tab)],
     ['Envoyer des fichiers…', () => sftpUploadPick(tab)],
+    ['Envoyer un dossier…', () => sftpUploadPick(tab, true)],
     ['Actualiser (F5)', () => sftpGo(tab, p || '.')],
     ['—'],
     ['Ouvrir ce dossier dans le terminal', () => sendCd(tab, p)],
@@ -396,9 +409,9 @@ api.onTransfer((t) => {
   if (tab?.sftp?.open) renderTransfers(tab);
   if (prev?.state === 'running' || !prev) {
     if (t.state === 'done') {
-      toast(`${t.kind === 'up' ? 'Envoyé' : 'Téléchargé'} : ${t.name}`, 'ok');
+      toast(`${t.edit ? 'Enregistré sur le serveur' : t.kind === 'up' ? 'Envoyé' : 'Téléchargé'} : ${t.name}`, 'ok');
       // Fichier envoyé dans le dossier affiché → on actualise la liste
-      if (t.kind === 'up' && tab?.sftp?.open && pparent(t.remote) === tab.sftp.path) {
+      if (t.kind === 'up' && !t.edit && tab?.sftp?.open && pparent(t.remote) === tab.sftp.path) {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => sftpGo(tab, tab.sftp.path), 300);
       }
