@@ -121,7 +121,8 @@ Interface en **français** ou en **anglais** : automatique (langue de Windows) o
 ## Installation
 
 1. Télécharge **`NovaTerm-Setup-x.y.z.exe`** depuis la [page des versions](https://github.com/hmouktadir/novaterm/releases/latest).
-2. Lance-le. L'installateur n'est pas signé numériquement : si Windows SmartScreen s'affiche, clique sur **Informations complémentaires → Exécuter quand même**.
+2. Lance-le : NovaTerm s'installe **en un clic**, en quelques secondes, puis s'ouvre (aucun droit administrateur nécessaire).
+   L'installateur n'est pas signé numériquement : si Windows SmartScreen s'affiche, clique sur **Informations complémentaires → Exécuter quand même**.
 3. Au premier lancement, crée ton **mot de passe maître**.
 
 > ⚠️ **Mot de passe maître oublié = sessions perdues.** Personne ne peut le récupérer, pas même NovaTerm.

@@ -39,9 +39,9 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
       "multiLanguageInstaller": true,
       "installerLanguages": [
         "en_US",
@@ -50,13 +50,10 @@
       "displayLanguageSelector": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "uninstallerSidebar": "build/installerSidebar.bmp",
-      "installerHeader": "build/installerHeader.bmp",
+      "installerHeaderIcon": "build/icon.ico",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NovaTerm",
-      "runAfterFinish": true,
       "include": "build/installer.nsh",
       "artifactName": "NovaTerm-Setup-${version}.${ext}"
     },

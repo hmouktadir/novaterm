@@ -1,10 +1,10 @@
 ﻿; NovaTerm — personnalisation de l'installateur Windows (NSIS)
 ; Chargé automatiquement par electron-builder (build/installer.nsh).
-;  - page d'accueil et page de fin avec nos textes (français / anglais)
-;  - lien vers GitHub sur la page de fin
-;  - à la désinstallation : proposer de supprimer aussi les données (jamais pendant une mise à jour)
-; Les pages d'accueil et de licence sont sautées lors des mises à jour automatiques.
-
+;
+; Mode actuel : installation « en un clic » (package.json → build.nsis.oneClick = true).
+; Seule la désinstallation (customUnInstall) est utilisée dans ce mode.
+; Les pages d'accueil / de fin ci-dessous et les images (installerSidebar / installerHeader)
+; servent si l'on repasse en mode assistant (oneClick = false).
 ; ---------- Textes (1033 = anglais, 1036 = français) ----------
 !macro customHeader
   LangString nvWelcomeTitle 1033 "Welcome to NovaTerm ${VERSION}"
