@@ -83,6 +83,8 @@ function palItems() {
     A("Fermer l'onglet", 'close', () => closeTab(tab.id), 'Ctrl+Shift+W');
   }
   if (state.tabs.size > 1) A('Onglet suivant', 'next', () => cycleTab(1), 'Ctrl+Tab');
+  if (upd.s?.state === 'ready') A(`Installer la mise à jour ${upd.s.version}`, 'refresh', () => installUpdate());
+  else A('Rechercher des mises à jour', 'refresh', () => checkUpdate());
   A('Verrouiller NovaTerm', 'lock', () => api.vaultLock(), 'Ctrl+Shift+L');
   A('Sécurité et réglages', 'gear', () => openSettings());
   A('Générer une clé SSH', 'key', () => generateKeyFlow());

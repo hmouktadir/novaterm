@@ -33,6 +33,11 @@ contextBridge.exposeInMainWorld('api', {
   onData: (cb) => ipcRenderer.on('ssh:data', (_e, id, d) => cb(id, d)),
   onStatus: (cb) => ipcRenderer.on('ssh:status', (_e, id, st, msg) => cb(id, st, msg)),
   onClosed: (cb) => ipcRenderer.on('ssh:closed', (_e, id) => cb(id)),
+  // Mises à jour automatiques
+  updateStatus: () => ipcRenderer.invoke('update:status'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => ipcRenderer.on('update:status', (_e, s) => cb(s)),
   // SFTP
   sftpList: (id, dir) => ipcRenderer.invoke('sftp:list', id, dir),
   sftpMkdir: (id, dir, name) => ipcRenderer.invoke('sftp:mkdir', id, dir, name),

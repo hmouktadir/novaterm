@@ -122,8 +122,20 @@ Quatre thèmes : **Midnight**, **Aurora**, **Ember** et **Paper** (clair).
 
 Pour vérifier que le fichier n'a pas été modifié, compare son empreinte avec celle indiquée dans la version :
 ```powershell
-Get-FileHash .\NovaTerm-Setup-0.1.0.exe -Algorithm SHA256
+Get-FileHash .\NovaTerm-Setup-0.2.0.exe -Algorithm SHA256
 ```
+
+### 🔄 Mises à jour automatiques
+À partir de la version **0.2.0**, NovaTerm se met à jour tout seul :
+1. Au démarrage, puis toutes les 4 heures, il vérifie s'il existe une nouvelle version sur GitHub.
+2. Si oui, il la télécharge **en arrière-plan** (progression visible en bas à droite).
+3. Le bouton **« Mise à jour prête — Redémarrer »** apparaît : un clic, et NovaTerm se ferme, s'installe et se rouvre.
+   Sinon, la mise à jour s'installe simplement à la prochaine fermeture de NovaTerm.
+
+Tes sessions et ton coffre sont conservés. Chaque fichier téléchargé est vérifié (empreinte SHA-512) avant d'être installé.
+Tu peux aussi vérifier à la main : **⚙ Sécurité → Rechercher des mises à jour**, ou `Ctrl+K` → « Rechercher des mises à jour ».
+
+> La version **0.1.0** ne contient pas encore ce système : installe une fois la 0.2.0 à la main, les suivantes arriveront toutes seules.
 
 ## Prise en main
 
@@ -179,6 +191,17 @@ npm run dist            # générer l'installateur Windows dans dist/
 npm run screenshots     # régénérer les captures de ce README
 ```
 
+### Publier une nouvelle version
+1. Augmente `"version"` dans `package.json` (ex. `0.2.0` → `0.2.1`), puis fais un commit et un `git push`.
+2. Lance :
+   ```bash
+   npm run release
+   ```
+   Le script vérifie que tout est enregistré et que la version est nouvelle, lance les tests, fabrique l'installateur
+   et le publie sur GitHub Releases avec `latest.yml`. Les NovaTerm installés le récupèrent automatiquement.
+
+Prérequis : l'outil [GitHub CLI](https://cli.github.com/) connecté (`gh auth login`). Le jeton n'est jamais affiché ni enregistré dans le projet.
+
 ### Tests
 | Commande | Contenu |
 |---|---|
@@ -193,7 +216,7 @@ Ils utilisent un profil temporaire : ton coffre et ton dossier `.ssh` ne sont ja
 ### Structure du projet
 ```
 src/
-├── main.js              Moteur : SSH (ssh2), SFTP, coffre chiffré, messages internes
+├── main.js              Moteur : SSH (ssh2), SFTP, coffre chiffré, mises à jour, messages internes
 ├── preload.js           Pont sécurisé entre le moteur et l'interface
 ├── lib/
 │   ├── vault-crypto.js  Chiffrement du coffre (scrypt, AES-256-GCM)
@@ -201,7 +224,8 @@ src/
 ├── renderer/            Interface (xterm.js)
 │   ├── renderer.js      Sessions, onglets, coffre, réglages
 │   ├── palette.js       Palette Ctrl+K et commandes enregistrées
-│   └── sftp.js          Navigateur de fichiers
+│   ├── sftp.js          Navigateur de fichiers
+│   └── update.js        Mises à jour automatiques (affichage)
 └── assets/              Logo et icône
 test/
 ├── unit/                Tests unitaires (Node)

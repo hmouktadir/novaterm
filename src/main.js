@@ -270,11 +270,56 @@ app.whenReady().then(() => {
   powerMonitor.on('suspend', () => { if (settings.lockOnScreenLock) vaultLock('mise en veille'); });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  initUpdater();
 });
 app.on('window-all-closed', () => {
   for (const c of conns.values()) try { c.client.end(); } catch {}
   vaultLock('fermeture');
   if (process.platform !== 'darwin') app.quit();
+});
+
+// =====================================================================
+//  MISES À JOUR AUTOMATIQUES (GitHub Releases, via electron-updater)
+//  Vérification au démarrage puis toutes les 4 h ; téléchargement en arrière-plan ;
+//  installation quand l'utilisateur clique « Redémarrer », ou à la fermeture de l'application.
+//  Chaque fichier téléchargé est vérifié (empreinte SHA-512 publiée avec la version).
+// =====================================================================
+const update = { state: 'idle', version: null, percent: 0, error: null }; // idle | checking | downloading | ready | latest | error | dev
+let updater = null;
+function pushUpdate(patch) {
+  Object.assign(update, patch);
+  if (win && !win.isDestroyed()) win.webContents.send('update:status', { ...update, current: app.getVersion() });
+}
+function initUpdater() {
+  if (!app.isPackaged) { update.state = 'dev'; return; } // en développement (npm start) : pas de mise à jour
+  try { ({ autoUpdater: updater } = require('electron-updater')); } catch (e) { logLine('[maj] indisponible', e.message); return; }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.allowPrerelease = false;
+  updater.logger = { info: (m) => logLine('[maj]', String(m)), warn: (m) => logLine('[maj] attention', String(m)), error: (m) => logLine('[maj] erreur', String(m)), debug() {} };
+  updater.on('checking-for-update', () => pushUpdate({ state: 'checking', error: null }));
+  updater.on('update-available', (i) => pushUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+  updater.on('update-not-available', () => pushUpdate({ state: 'latest' }));
+  updater.on('download-progress', (p) => pushUpdate({ state: 'downloading', percent: Math.round(p.percent || 0) }));
+  updater.on('update-downloaded', (i) => pushUpdate({ state: 'ready', version: i.version, percent: 100 }));
+  updater.on('error', (e) => pushUpdate({ state: 'error', error: String(e?.message || e).split('\n')[0].slice(0, 200) }));
+  const check = () => updater.checkForUpdates().catch(() => {});
+  setTimeout(check, 8000);              // quelques secondes après le démarrage
+  setInterval(check, 4 * 60 * 60 * 1000); // puis toutes les 4 heures
+}
+handle('update:status', () => ({ ...update, current: app.getVersion() }));
+handle('update:check', async () => {
+  if (!updater) return { ...update, current: app.getVersion() };
+  try { await updater.checkForUpdates(); } catch {}
+  return { ...update, current: app.getVersion() };
+});
+handle('update:install', () => {
+  if (!updater || update.state !== 'ready') return false;
+  logLine('[maj] installation de la version', update.version);
+  for (const c of conns.values()) try { c.client.end(); } catch {}
+  vaultLock('mise à jour');
+  setImmediate(() => updater.quitAndInstall(true, true)); // installation silencieuse puis redémarrage de NovaTerm
+  return true;
 });
 
 // ---------- Coffre (IPC) ----------
