@@ -11,7 +11,8 @@
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:e2e": "electron test/e2e/run.js",
     "dist": "electron-builder --win nsis",
-    "dist:all": "electron-builder -wml"
+    "dist:all": "electron-builder -wml",
+    "screenshots": "electron scripts/screenshots.js"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

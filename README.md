@@ -1,72 +1,214 @@
-# NovaTerm — client SSH moderne (dans l'esprit de PuTTY)
+<div align="center">
 
-<p align="center"><img src="build/icon.png" width="120" alt="NovaTerm" /></p>
+<img src="build/icon.png" width="110" alt="Logo NovaTerm" />
 
-Client SSH pour Windows : sessions dans un **coffre chiffré** (mot de passe maître), onglets, **palette Ctrl+K**,
-**navigateur de fichiers SFTP**, commandes enregistrées, 2FA et vérification de l'empreinte des serveurs.
+# NovaTerm
 
-## Télécharger
-➡️ **[Dernière version (installateur Windows)](https://github.com/hmouktadir/novaterm/releases/latest)**
+**Le client SSH moderne pour Windows, dans l'esprit de PuTTY.**
+Sessions chiffrées, onglets, palette de commandes, navigateur de fichiers SFTP.
 
-L'installateur n'est pas signé numériquement : Windows SmartScreen peut afficher un avertissement.
-Cliquer sur **Informations complémentaires → Exécuter quand même**.
+[![Dernière version](https://img.shields.io/github/v/release/hmouktadir/novaterm?label=version&color=7c5cff)](https://github.com/hmouktadir/novaterm/releases/latest)
+[![Téléchargements](https://img.shields.io/github/downloads/hmouktadir/novaterm/total?color=22d3ee&label=t%C3%A9l%C3%A9chargements)](https://github.com/hmouktadir/novaterm/releases)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-61%20r%C3%A9ussis-34d399)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-94a3b8)](LICENSE)
 
-## Lancer en dev
-```bash
-npm install
-npm start
+### [⬇️ Télécharger l'installateur Windows](https://github.com/hmouktadir/novaterm/releases/latest)
+
+<img src="docs/screenshots/02-principal.png" alt="Fenêtre principale de NovaTerm : sessions groupées à gauche, onglets et terminal" width="900" />
+
+</div>
+
+---
+
+## Sommaire
+- [Pourquoi NovaTerm ?](#pourquoi-novaterm-)
+- [Fonctionnalités](#fonctionnalités)
+- [Installation](#installation)
+- [Prise en main](#prise-en-main)
+- [Raccourcis clavier](#raccourcis-clavier)
+- [Sécurité](#sécurité)
+- [Développement](#développement)
+- [Licence](#licence)
+
+## Pourquoi NovaTerm ?
+
+| | PuTTY | NovaTerm |
+|---|:---:|:---:|
+| Onglets | ❌ | ✅ |
+| Mots de passe chiffrés par un mot de passe maître | ❌ | ✅ |
+| Verrouillage automatique | ❌ | ✅ |
+| Navigateur de fichiers intégré (SFTP) | ❌ (WinSCP à part) | ✅ |
+| Palette de commandes & commandes enregistrées | ❌ | ✅ |
+| Double authentification (2FA) | ✅ | ✅ |
+| Sélection = copie, clic droit = collage | ✅ | ✅ |
+| Thèmes modernes (clair / sombre) | ❌ | ✅ |
+
+## Fonctionnalités
+
+### 🗂️ Sessions et onglets
+Range tes serveurs par **groupes** et par **couleurs**, retrouve-les avec la recherche, connecte-toi en un **double-clic**.
+Plusieurs connexions s'ouvrent dans des **onglets**, et un point vert indique les sessions connectées.
+Pour un serveur ponctuel, tape simplement `utilisateur@hôte:port` dans la barre du haut.
+
+<p align="center"><img src="docs/screenshots/06-session.png" alt="Formulaire de création d'une session" width="760" /></p>
+
+Pour chaque session, tu choisis de **mémoriser le mot de passe** dans le coffre chiffré, ou de le saisir à chaque connexion.
+Méthodes de connexion : **mot de passe**, **clé privée** (avec passphrase) ou **agent SSH** de Windows.
+
+### ⌨️ Palette de commandes — `Ctrl+K`
+Une seule touche pour tout faire : **changer de serveur**, lancer une **commande enregistrée**, changer de thème, verrouiller…
+La recherche tolère les approximations (« bdd » trouve « Base de données »).
+
+<p align="center">
+  <img src="docs/screenshots/03-palette.png" alt="Palette de commandes : onglets ouverts et serveurs" width="440" />
+  <img src="docs/screenshots/03b-palette-commandes.png" alt="Palette de commandes filtrée sur les commandes enregistrées" width="440" />
+</p>
+
+- **Commandes enregistrées** : `Entrée` insère la commande dans le terminal, `Ctrl+Entrée` l'exécute.
+- **Champs à remplir** : `systemctl restart {{service}}` demande la valeur au moment de l'utiliser.
+- **Filtres** : `@` serveurs · `!` commandes · `>` actions (ou la touche `Tab`).
+- 12 commandes utiles fournies (disque, mémoire, services, journaux, Docker…), modifiables.
+
+### 📁 Navigateur de fichiers SFTP — `Ctrl+Shift+E`
+Un panneau s'ouvre à droite du terminal, **sur la même connexion** : aucun nouveau mot de passe.
+
+<p align="center"><img src="docs/screenshots/04-sftp.png" alt="Panneau SFTP à droite du terminal avec liste de fichiers et transferts" width="900" /></p>
+
+- **Glisser-déposer** depuis l'Explorateur Windows pour envoyer des fichiers.
+- Double-clic pour **télécharger**, avec barres de progression.
+- Nouveau dossier, **renommer** (`F2`), **supprimer** (`Suppr`, avec confirmation), copier le chemin.
+- « Ouvrir dans le terminal » : fait un `cd` vers le dossier affiché.
+
+### 🔐 Coffre chiffré et verrouillage
+Au premier lancement, tu choisis un **mot de passe maître**. Il protège tes sessions, mots de passe, empreintes de serveurs et commandes,
+et il n'est **enregistré nulle part**.
+
+<p align="center">
+  <img src="docs/screenshots/01-coffre.png" alt="Création du mot de passe maître" width="440" />
+  <img src="docs/screenshots/10-verrouille.png" alt="Écran de verrouillage" width="440" />
+</p>
+
+NovaTerm se **verrouille** avec le bouton 🔒 ou `Ctrl+Shift+L`, après une période d'inactivité, et quand Windows se verrouille (`Win+L`) ou se met en veille.
+Une fois verrouillé, les secrets sont effacés de la mémoire et le clavier n'atteint plus les serveurs.
+
+<p align="center"><img src="docs/screenshots/07-securite.png" alt="Réglages de sécurité" width="760" /></p>
+
+### 🛡️ Protection des connexions
+- **Empreinte du serveur** vérifiée à chaque connexion. À la première connexion, NovaTerm te la montre ; si elle change, il **bloque** et t'avertit (possible attaque « man-in-the-middle »).
+- **Double authentification** : les codes demandés par le serveur (OTP…) te sont réellement posés.
+- **Collage sécurisé** : confirmation avant de coller plusieurs lignes, caractères de contrôle invisibles supprimés.
+- **Génération de clés SSH** ed25519 protégées par passphrase, avec la commande pour les installer sur le serveur.
+
+<p align="center"><img src="docs/screenshots/05-empreinte.png" alt="Demande de confirmation de l'empreinte d'un nouveau serveur" width="760" /></p>
+
+### 🎨 Thèmes
+Quatre thèmes : **Midnight**, **Aurora**, **Ember** et **Paper** (clair).
+
+<p align="center">
+  <img src="docs/screenshots/09-theme-aurora.png" alt="Thème Aurora" width="440" />
+  <img src="docs/screenshots/08-theme-clair.png" alt="Thème clair Paper" width="440" />
+</p>
+
+## Installation
+
+1. Télécharge **`NovaTerm-Setup-x.y.z.exe`** depuis la [page des versions](https://github.com/hmouktadir/novaterm/releases/latest).
+2. Lance-le. L'installateur n'est pas signé numériquement : si Windows SmartScreen s'affiche, clique sur **Informations complémentaires → Exécuter quand même**.
+3. Au premier lancement, crée ton **mot de passe maître**.
+
+> ⚠️ **Mot de passe maître oublié = sessions perdues.** Personne ne peut le récupérer, pas même NovaTerm.
+> Le lien « Mot de passe oublié ? » permet seulement de tout effacer et de recommencer.
+
+Pour vérifier que le fichier n'a pas été modifié, compare son empreinte avec celle indiquée dans la version :
+```powershell
+Get-FileHash .\NovaTerm-Setup-0.1.0.exe -Algorithm SHA256
 ```
 
-## Générer l'installeur Windows (.exe)
-```bash
-npm run dist
-```
-→ l'installeur sort dans `dist/`.
+## Prise en main
 
-## Fonctions
-| Fonction | Détail |
+1. Clique sur **+** pour créer une session (ou tape `utilisateur@hôte` dans la barre du haut).
+2. Double-clique sur la session pour t'y connecter. À la première connexion, vérifie puis accepte l'**empreinte** du serveur.
+3. Ouvre la **palette** avec `Ctrl+K` pour passer d'un serveur à l'autre ou lancer une commande enregistrée.
+4. Ouvre les **fichiers** du serveur avec `Ctrl+Shift+E`.
+
+Comme dans PuTTY : **sélectionner du texte le copie**, **clic droit colle**. Après une déconnexion, appuie sur `Entrée` pour te reconnecter.
+
+## Raccourcis clavier
+
+| Raccourci | Action |
 |---|---|
-| Sessions enregistrées | Groupes, couleurs, recherche, dupliquer, clic droit |
-| Authentification | Mot de passe, clé privée (+ passphrase), agent SSH (OpenSSH Windows / SSH_AUTH_SOCK) |
-| Coffre chiffré | Mot de passe maître (scrypt) → AES-256-GCM, puis DPAPI Windows. Sessions, secrets et empreintes illisibles sans lui |
-| Verrouillage | Bouton 🔒 / Ctrl+Shift+L, automatique après inactivité, au verrouillage de Windows et à la mise en veille |
-| Secrets | Mémorisation désactivable : mots de passe et passphrases demandés à chaque connexion |
-| Clés SSH | Génération ed25519 protégée par passphrase, avec la commande d'installation sur le serveur |
-| 2FA | Les questions du serveur (OTP…) sont posées à l'utilisateur |
-| Collage | Confirmation avant de coller plusieurs lignes, caractères de contrôle supprimés |
-| Fichiers (SFTP) | Panneau à droite du terminal (Ctrl+Shift+E) : navigation, envoi par glisser-déposer, téléchargement, renommer, supprimer, nouveau dossier, ouvrir dans le terminal |
-| Palette | Ctrl+K : serveurs, onglets, commandes enregistrées (avec champs {{…}}), actions |
-| Empreinte serveur | Mémorisée à la 1re connexion, connexion bloquée si elle change |
-| Onglets | Plusieurs connexions, Ctrl+Tab, Ctrl+Shift+W, clic molette pour fermer |
-| Comportement PuTTY | Sélection = copie, clic droit = collage |
-| Reconnexion | Entrée après une déconnexion |
-| Thèmes | Midnight, Aurora, Ember, Paper (clair) |
-| Police | Ctrl + = / - / 0 |
+| `Ctrl+K` / `Ctrl+Shift+P` | Palette de commandes |
+| `Ctrl+Shift+E` | Navigateur de fichiers SFTP |
+| `Ctrl+Shift+N` | Nouvelle session |
+| `Ctrl+Shift+L` | Verrouiller NovaTerm |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Onglet suivant / précédent |
+| `Ctrl+Shift+W` · clic molette | Fermer l'onglet |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copier / coller |
+| `Ctrl+=` · `Ctrl+-` · `Ctrl+0` | Agrandir · réduire · réinitialiser le texte |
+| `Entrée` (session fermée) | Se reconnecter |
 
-## Fichiers de données
-`%APPDATA%\novaterm\novaterm.vault` (coffre chiffré) et `settings.json` (réglages, non sensibles).
-Les anciens `sessions.json` / `known_hosts.json` sont importés dans le coffre puis effacés.
+## Sécurité
 
-⚠️ Mot de passe maître oublié = coffre irrécupérable (réinitialisation possible, mais les sessions sont perdues).
+| Protection | Détail |
+|---|---|
+| Coffre | Clé dérivée du mot de passe maître par **scrypt** (N = 2¹⁷), contenu chiffré et authentifié en **AES-256-GCM**, puis protégé par Windows (**DPAPI**) |
+| Contenu du coffre | Sessions, mots de passe, passphrases, empreintes des serveurs, commandes enregistrées |
+| Force brute | Délai croissant après chaque mauvais mot de passe maître |
+| Empreintes | Stockées **dans** le coffre : un programme malveillant ne peut pas les modifier pour faire accepter un faux serveur |
+| Electron | Isolation du contexte, bac à sable, navigation et nouvelles fenêtres bloquées, permissions web refusées, politique de sécurité du contenu (CSP) stricte |
+| Messages internes | Seule l'interface de NovaTerm peut piloter le moteur SSH ; toutes les données reçues sont validées |
+| Journal | `%APPDATA%\novaterm\novaterm.log` : événements techniques uniquement, **jamais** de mot de passe |
 
-## Sécuriser les serveurs
-Voir [docs/securiser-serveurs.md](docs/securiser-serveurs.md).
+Pour protéger aussi tes **serveurs** (clés uniquement, 2FA, `root` interdit, pare-feu, fail2ban…), consulte le guide
+**[Sécuriser ses serveurs SSH](docs/securiser-serveurs.md)**.
 
-## Tests
+**Données locales :** `%APPDATA%\novaterm\novaterm.vault` (coffre chiffré) et `settings.json` (réglages, non sensibles).
+
+## Développement
+
+Prérequis : [Node.js](https://nodejs.org/) 20 ou plus récent.
+
 ```bash
-npm test            # tout (≈ 15 s)
-npm run test:unit   # chiffrement et validation (Node, < 1 s)
-npm run test:e2e    # l'application réelle + un faux serveur SSH local
+git clone https://github.com/hmouktadir/novaterm.git
+cd novaterm
+npm install
+npm start               # lancer l'application
+npm test                # tous les tests (≈ 15 s)
+npm run dist            # générer l'installateur Windows dans dist/
+npm run screenshots     # régénérer les captures de ce README
 ```
-Les tests de bout en bout utilisent un profil temporaire : tes sessions, ton coffre et ton dossier `.ssh` ne sont jamais touchés.
-Ils couvrent le coffre (création, import, verrouillage, mauvais mot de passe, changement, réinitialisation), les sessions,
-les connexions SSH (empreinte nouvelle / mémorisée / modifiée, mot de passe, clé + passphrase, 2FA), le collage sécurisé,
-les commandes enregistrées et la palette Ctrl+K.
 
-## Structure
+### Tests
+| Commande | Contenu |
+|---|---|
+| `npm run test:unit` | Chiffrement du coffre et validation des données (< 1 s) |
+| `npm run test:e2e` | L'**application réelle**, pilotée automatiquement, avec un **faux serveur SSH/SFTP** local |
+
+Les tests de bout en bout couvrent le coffre (création, import, verrouillage, mauvais mot de passe, changement, réinitialisation),
+les connexions SSH (empreinte nouvelle / mémorisée / modifiée, mot de passe, clé + passphrase, 2FA), le SFTP (navigation, envoi,
+téléchargement, suppression), le collage sécurisé, les commandes enregistrées et la palette.
+Ils utilisent un profil temporaire : ton coffre et ton dossier `.ssh` ne sont jamais touchés.
+
+### Structure du projet
 ```
-src/main.js          → SSH (ssh2), coffre, IPC
-src/lib/             → chiffrement et validation (testables sans Electron)
-src/preload.js       → pont sécurisé
-src/renderer/        → interface (xterm.js)
+src/
+├── main.js              Moteur : SSH (ssh2), SFTP, coffre chiffré, messages internes
+├── preload.js           Pont sécurisé entre le moteur et l'interface
+├── lib/
+│   ├── vault-crypto.js  Chiffrement du coffre (scrypt, AES-256-GCM)
+│   └── validate.js      Validation des données reçues
+├── renderer/            Interface (xterm.js)
+│   ├── renderer.js      Sessions, onglets, coffre, réglages
+│   ├── palette.js       Palette Ctrl+K et commandes enregistrées
+│   └── sftp.js          Navigateur de fichiers
+└── assets/              Logo et icône
+test/
+├── unit/                Tests unitaires (Node)
+└── e2e/                 Tests de bout en bout + faux serveur SSH/SFTP
+docs/                    Guide de sécurité des serveurs, captures d'écran
 ```
+
+## Licence
+
+[MIT](LICENSE) © 2026 Houssam MOUKTADIR
