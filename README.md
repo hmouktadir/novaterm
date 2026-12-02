@@ -7,6 +7,8 @@
 **Le client SSH moderne pour Windows, dans l'esprit de PuTTY.**
 Sessions chiffrées, onglets, palette de commandes, navigateur de fichiers SFTP.
 
+🇫🇷 Français · [🇬🇧 English](README.en.md)
+
 [![Dernière version](https://img.shields.io/github/v/release/hmouktadir/novaterm?label=version&color=7c5cff)](https://github.com/hmouktadir/novaterm/releases/latest)
 [![Téléchargements](https://img.shields.io/github/downloads/hmouktadir/novaterm/total?color=22d3ee&label=t%C3%A9l%C3%A9chargements)](https://github.com/hmouktadir/novaterm/releases)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
@@ -41,9 +43,11 @@ Sessions chiffrées, onglets, palette de commandes, navigateur de fichiers SFTP.
 | Verrouillage automatique | ❌ | ✅ |
 | Navigateur de fichiers intégré (SFTP) | ❌ (WinSCP à part) | ✅ |
 | Palette de commandes & commandes enregistrées | ❌ | ✅ |
+| Mises à jour automatiques | ❌ | ✅ |
 | Double authentification (2FA) | ✅ | ✅ |
 | Sélection = copie, clic droit = collage | ✅ | ✅ |
 | Thèmes modernes (clair / sombre) | ❌ | ✅ |
+| Interface en français et en anglais | ❌ | ✅ |
 
 ## Fonctionnalités
 
@@ -95,7 +99,7 @@ et il n'est **enregistré nulle part**.
 NovaTerm se **verrouille** avec le bouton 🔒 ou `Ctrl+Shift+L`, après une période d'inactivité, et quand Windows se verrouille (`Win+L`) ou se met en veille.
 Une fois verrouillé, les secrets sont effacés de la mémoire et le clavier n'atteint plus les serveurs.
 
-<p align="center"><img src="docs/screenshots/07-securite.png" alt="Réglages de sécurité" width="760" /></p>
+<p align="center"><img src="docs/screenshots/07-securite.png" alt="Réglages" width="760" /></p>
 
 ### 🛡️ Protection des connexions
 - **Empreinte du serveur** vérifiée à chaque connexion. À la première connexion, NovaTerm te la montre ; si elle change, il **bloque** et t'avertit (possible attaque « man-in-the-middle »).
@@ -105,8 +109,9 @@ Une fois verrouillé, les secrets sont effacés de la mémoire et le clavier n'a
 
 <p align="center"><img src="docs/screenshots/05-empreinte.png" alt="Demande de confirmation de l'empreinte d'un nouveau serveur" width="760" /></p>
 
-### 🎨 Thèmes
+### 🎨 Thèmes et langue
 Quatre thèmes : **Midnight**, **Aurora**, **Ember** et **Paper** (clair).
+Interface en **français** ou en **anglais** : automatique (langue de Windows) ou au choix dans **⚙ Réglages** — même depuis l'écran de verrouillage.
 
 <p align="center">
   <img src="docs/screenshots/09-theme-aurora.png" alt="Thème Aurora" width="440" />
@@ -135,7 +140,7 @@ Get-FileHash .\NovaTerm-Setup-0.2.0.exe -Algorithm SHA256
    Sinon, la mise à jour s'installe simplement à la prochaine fermeture de NovaTerm.
 
 Tes sessions et ton coffre sont conservés. Chaque fichier téléchargé est vérifié (empreinte SHA-512) avant d'être installé.
-Tu peux aussi vérifier à la main : **⚙ Sécurité → Rechercher des mises à jour**, ou `Ctrl+K` → « Rechercher des mises à jour ».
+Tu peux aussi vérifier à la main : **⚙ Réglages → Rechercher des mises à jour**, ou `Ctrl+K` → « Rechercher des mises à jour ».
 
 > La version **0.1.0** ne contient pas encore ce système : installe une fois la 0.2.0 à la main, les suivantes arriveront toutes seules.
 
@@ -172,6 +177,7 @@ Comme dans PuTTY : **sélectionner du texte le copie**, **clic droit colle**. Ap
 | Empreintes | Stockées **dans** le coffre : un programme malveillant ne peut pas les modifier pour faire accepter un faux serveur |
 | Electron | Isolation du contexte, bac à sable, navigation et nouvelles fenêtres bloquées, permissions web refusées, politique de sécurité du contenu (CSP) stricte |
 | Messages internes | Seule l'interface de NovaTerm peut piloter le moteur SSH ; toutes les données reçues sont validées |
+| Mises à jour | Téléchargées depuis GitHub Releases en HTTPS, empreinte SHA-512 vérifiée avant l'installation |
 | Journal | `%APPDATA%\novaterm\novaterm.log` : événements techniques uniquement, **jamais** de mot de passe |
 
 Pour protéger aussi tes **serveurs** (clés uniquement, 2FA, `root` interdit, pare-feu, fail2ban…), consulte le guide
@@ -188,9 +194,9 @@ git clone https://github.com/hmouktadir/novaterm.git
 cd novaterm
 npm install
 npm start               # lancer l'application
-npm test                # tous les tests (≈ 15 s)
+npm test                # tous les tests (≈ 20 s)
 npm run dist            # générer l'installateur Windows dans dist/
-npm run screenshots     # régénérer les captures de ce README
+npm run screenshots     # régénérer les captures (NOVATERM_LANG=en pour l'anglais)
 ```
 
 ### Publier une nouvelle version
@@ -210,9 +216,11 @@ Prérequis : l'outil [GitHub CLI](https://cli.github.com/) connecté (`gh auth l
 | `npm run test:unit` | Chiffrement du coffre et validation des données (< 1 s) |
 | `npm run test:e2e` | L'**application réelle**, pilotée automatiquement, avec un **faux serveur SSH/SFTP** local |
 
+Les tests tournent aussi sur **GitHub Actions** à chaque push (Windows), voir le badge en haut.
 Les tests de bout en bout couvrent le coffre (création, import, verrouillage, mauvais mot de passe, changement, réinitialisation),
-les connexions SSH (empreinte nouvelle / mémorisée / modifiée, mot de passe, clé + passphrase, 2FA), le SFTP (navigation, envoi,
-téléchargement, suppression), le collage sécurisé, les commandes enregistrées et la palette.
+les connexions SSH (empreinte nouvelle / mémorisée / modifiée, mot de passe, clé + passphrase, 2FA), le SFTP (navigation, envoi et
+téléchargement de fichiers et de dossiers, édition directe, suppression), le collage sécurisé, les commandes enregistrées,
+la palette et les deux langues.
 Ils utilisent un profil temporaire : ton coffre et ton dossier `.ssh` ne sont jamais touchés.
 
 ### Structure du projet
@@ -225,6 +233,7 @@ src/
 │   └── validate.js      Validation des données reçues
 ├── renderer/            Interface (xterm.js)
 │   ├── renderer.js      Sessions, onglets, coffre, réglages
+│   ├── i18n.js          Traduction anglaise de l'interface
 │   ├── palette.js       Palette Ctrl+K et commandes enregistrées
 │   ├── sftp.js          Navigateur de fichiers
 │   └── update.js        Mises à jour automatiques (affichage)

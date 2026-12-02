@@ -47,7 +47,7 @@
         <div id="empty">
           <img class="empty-logo" src="../assets/logo.svg" alt="NovaTerm" draggable="false" />
           <h1>Bienvenue sur NovaTerm</h1>
-          <p>Choisis une session à gauche, ou tape <code>user@hôte</code> dans la barre du haut.</p>
+          <p>Choisis une session à gauche, ou tape <code>user@host</code> dans la barre du haut.</p>
           <div class="shortcuts">
             <div><kbd>Ctrl</kbd>+<kbd>K</kbd><span>Palette : serveurs, commandes, actions</span></div>
             <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd><span>Fichiers du serveur (SFTP)</span></div>
@@ -147,8 +147,16 @@
   <!-- Réglages de sécurité -->
   <div id="modal-settings" class="modal hidden">
     <div class="card">
-      <h2 class="h-ico"><span class="h-badge"><svg class="ico" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>Sécurité</h2>
+      <h2 class="h-ico"><span class="h-badge"><svg class="ico" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>Réglages</h2>
       <div class="set-list">
+        <label class="set-row">
+          <span data-noi18n><b>Langue · Language</b></span>
+          <select id="set-lang">
+            <option value="auto">Automatique (langue de Windows)</option>
+            <option value="fr" data-noi18n>Français</option>
+            <option value="en" data-noi18n>English</option>
+          </select>
+        </label>
         <label class="set-row">
           <span><b>Verrouillage automatique</b><small>Après une période d'inactivité sur l'ordinateur</small></span>
           <select id="set-autolock">
@@ -202,6 +210,7 @@
       <p id="lock-err" class="lock-err"></p>
       <button type="submit" class="btn primary" id="lock-btn">Déverrouiller</button>
       <button type="button" class="linkbtn" id="lock-forgot">Mot de passe oublié ?</button>
+      <div class="lang-switch" data-noi18n><button type="button" data-lang="fr">Français</button><span>·</span><button type="button" data-lang="en">English</button></div>
     </form>
   </div>
 
@@ -231,6 +240,7 @@
   <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="themes.js"></script>
+  <script src="i18n.js"></script>
   <script src="renderer.js"></script>
   <script src="palette.js"></script>
   <script src="sftp.js"></script>

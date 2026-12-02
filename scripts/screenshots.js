@@ -3,9 +3,14 @@
 const { app } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'docs', 'screenshots');
+// Langue des captures : NOVATERM_LANG=en npm run screenshots → docs/screenshots/en/
+const LANG = process.env.NOVATERM_LANG === 'en' ? 'en' : 'fr';
+const OUT = path.join(ROOT, 'docs', 'screenshots', ...(LANG === 'en' ? ['en'] : []));
+const G = (fr, en) => (LANG === 'en' ? en : fr);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'novaterm-shots-'));
 app.setPath('userData', path.join(TMP, 'ud'));
+fs.mkdirSync(path.join(TMP, 'ud'), { recursive: true });
+fs.writeFileSync(path.join(TMP, 'ud', 'settings.json'), JSON.stringify({ lang: LANG }));
 const { startServer } = require(path.join(ROOT, 'test/e2e/ssh-server.js'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,10 +82,10 @@ app.on('browser-window-created', (_e, w) => {
         ['web-prod-01', 'deploy', 'web-prod-01.exemple.ma', 'Production', '#f87171'],
         ['web-prod-02', 'deploy', 'web-prod-02.exemple.ma', 'Production', '#f87171'],
         ['db-prod', 'postgres', 'db-prod.interne', 'Production', '#fbbf24'],
-        ['staging', 'deploy', 'staging.exemple.ma', 'Préproduction', '#22d3ee'],
-        ['ci-runner', 'gitlab', '10.0.4.12', 'Préproduction', '#34d399'],
-        ['Raspberry Pi', 'pi', '192.168.1.50', 'Maison', '#c084fc'],
-        ['NAS', 'admin', 'nas.local', 'Maison', '#94a3b8'],
+        ['staging', 'deploy', 'staging.exemple.ma', G('Préproduction', 'Staging'), '#22d3ee'],
+        ['ci-runner', 'gitlab', '10.0.4.12', G('Préproduction', 'Staging'), '#34d399'],
+        ['Raspberry Pi', 'pi', '192.168.1.50', G('Maison', 'Home'), '#c084fc'],
+        ['NAS', 'admin', 'nas.local', G('Maison', 'Home'), '#94a3b8'],
       ];
       for (const [name, user, host, group, color] of sessions) {
         await js(`api.saveSession(${JSON.stringify({ name, username: user, host, group, color, auth: user === 'gitlab' ? 'key' : 'password', keyPath: user === 'gitlab' ? 'C:/Users/exemple/.ssh/id_ed25519' : '' })})`);
@@ -94,10 +99,10 @@ app.on('browser-window-created', (_e, w) => {
       await waitFor(`!document.querySelector('#modal-ask').classList.contains('hidden')`);
       await js(`(() => {
         const t = state.tabs.get(state.active); t.title = 'web-prod-01'; t.tabEl.querySelector('.tab-title').textContent = 'web-prod-01'; t.tabEl.querySelector('.tab-color').style.background = '#f87171';
-        document.querySelector('#ask-title').textContent = 'Première connexion à web-prod-01.exemple.ma:22';
+        document.querySelector('#ask-title').textContent = '${G('Première connexion à', 'First connection to')} web-prod-01.exemple.ma:22';
       })(); 0`);
       await shot('05-empreinte.png');
-      await js(`[...document.querySelectorAll('#ask-choices button')].find(b => b.textContent.includes('Faire confiance')).click(); 0`);
+      await js(`[...document.querySelectorAll('#ask-choices button')].pop().click(); 0`);
       await waitFor(`state.tabs.get(state.active)?.status === 'ready'`);
       const ids = await js(`JSON.stringify(Object.fromEntries(state.sessions.map(s => [s.name, s.id])))`).then(JSON.parse);
       await js(`(() => { const t = state.tabs.get(state.active); t.target = { sessionId: '${ids['web-prod-01']}' }; t.term.reset(); t.term.write(${JSON.stringify(webOutput())}); state.selected = '${ids['web-prod-01']}'; renderSessions(); updateStatusbar(); })(); 0`);

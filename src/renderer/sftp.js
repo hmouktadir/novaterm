@@ -34,8 +34,8 @@ function fmtDate(t) {
   if (!t) return '';
   const d = new Date(t * 1000);
   return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    ? d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 const pjoin = (dir, name) => (dir === '/' ? '' : dir.replace(/\/+$/, '')) + '/' + name;
 function pparent(p) {

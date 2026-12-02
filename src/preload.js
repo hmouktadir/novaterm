@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   // Réglages
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (s) => ipcRenderer.invoke('settings:set', s),
+  setLanguage: (lang) => ipcRenderer.invoke('settings:lang', lang),
   // Sessions
   listSessions: () => ipcRenderer.invoke('sessions:list'),
   saveSession: (s) => ipcRenderer.invoke('sessions:save', s),

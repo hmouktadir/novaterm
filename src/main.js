@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const { Client, utils: sshUtils } = require('ssh2');
 const { deriveKey, newKdf, seal, unseal, checkMaster, fingerprint, keyType } = require('./lib/vault-crypto');
 const { isStr, cleanText, validHost, validUser, validPort, clampInt, AUTHS } = require('./lib/validate');
+// Version de NovaTerm (package.json) — app.getVersion() renvoie celle d'Electron quand l'app est lancée par un script
+const APP_VERSION = require('../package.json').version;
 
 let win;
 const conns = new Map(); // connId -> { client, stream, cols, rows, asks:Set }
@@ -45,7 +47,7 @@ function logLine(...a) {
 }
 process.on('uncaughtException', (e) => {
   logLine('[ERREUR NON GÉRÉE]', e?.stack || String(e));
-  try { dialog.showErrorBox('NovaTerm — erreur inattendue', `${e?.message || e}\n\nDétails dans novaterm.log`); } catch {}
+  try { dialog.showErrorBox(tm('NovaTerm — erreur inattendue'), `${e?.message || e}\n\n${tm('Détails dans novaterm.log')}`); } catch {}
 });
 process.on('unhandledRejection', (e) => logLine('[PROMESSE REJETÉE]', e?.stack || String(e)));
 app.on('render-process-gone', (_e, _wc, d) => logLine('[interface arrêtée]', d));
@@ -56,7 +58,23 @@ try { require('electron').crashReporter.start({ uploadToServer: false }); } catc
 
 // ---------- Réglages ----------
 const LOCK_CHOICES = [0, 5, 15, 30, 60];
-const DEFAULT_SETTINGS = { autoLockMinutes: 15, lockOnScreenLock: true, saveSecrets: false };
+const DEFAULT_SETTINGS = { autoLockMinutes: 15, lockOnScreenLock: true, saveSecrets: false, lang: 'auto' };
+const LANGS = ['auto', 'fr', 'en'];
+// Langue effective : choix de l'utilisateur, sinon celle de Windows (français → fr, sinon anglais)
+function uiLang() {
+  if (settings.lang === 'fr' || settings.lang === 'en') return settings.lang;
+  try { return /^fr/i.test(app.getLocale()) ? 'fr' : 'en'; } catch { return 'fr'; }
+}
+// Textes affichés directement par le moteur (fenêtres de Windows, commandes par défaut)
+const MAIN_EN = {
+  'NovaTerm — erreur inattendue': 'NovaTerm — unexpected error', 'Détails dans novaterm.log': 'Details in novaterm.log',
+  'Choisir une clé privée': 'Choose a private key', 'Clés': 'Keys', 'Envoyer un dossier': 'Upload a folder', 'Envoyer des fichiers': 'Upload files',
+  'Télécharger « {0} »': 'Download “{0}”', 'Télécharger le dossier « {0} » dans…': 'Download folder “{0}” to…',
+  'Espace disque': 'Disk usage', 'Mémoire': 'Memory', 'Processus les plus gourmands': 'Top processes', 'Ports en écoute': 'Listening ports',
+  'Taille des dossiers': 'Folder sizes', 'Infos système': 'System info', "Statut d'un service": 'Service status', 'Redémarrer un service': 'Restart a service',
+  "Journaux d'un service": 'Service logs', 'Suivre un fichier de log': 'Follow a log file', 'Mises à jour (Debian/Ubuntu)': 'Updates (Debian/Ubuntu)', 'Conteneurs Docker': 'Docker containers',
+};
+const tm = (fr, ...v) => (uiLang() === 'en' && MAIN_EN[fr] ? MAIN_EN[fr] : fr).replace(/\{(\d)\}/g, (_m, i) => v[i]);
 let settings = { ...DEFAULT_SETTINGS, ...readJSON(SETTINGS(), {}) };
 const saveSettings = () => writeJSON(SETTINGS(), settings);
 
@@ -130,7 +148,7 @@ async function vaultCreate(pw) {
   const known = {};
   for (const [h, v] of Object.entries(readJSON(oldK, {}))) known[h] = typeof v === 'string' ? { fp: v, type: '?' } : v;
   const hadSecrets = sessions.some((s) => s.password || s.passphrase);
-  if (!fs.existsSync(SETTINGS())) { settings.saveSecrets = hadSecrets; saveSettings(); }
+  if (!('saveSecrets' in readJSON(SETTINGS(), {}))) { settings.saveSecrets = hadSecrets; saveSettings(); }
   if (!settings.saveSecrets) for (const s of sessions) s.password = s.passphrase = '';
 
   vmeta = { v: 1, kdf };
@@ -239,7 +257,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  logLine('[démarrage]', `v${app.getVersion()}`, app.isPackaged ? 'installée' : 'développement', `Electron ${process.versions.electron}`);
+  logLine('[démarrage]', `v${APP_VERSION}`, app.isPackaged ? 'installée' : 'développement', `Electron ${process.versions.electron}`);
   win.on('close', () => logLine('[fenêtre fermée]'));
   win.on('unresponsive', () => logLine('[fenêtre ne répond plus]'));
   // Erreurs JavaScript de l'interface
@@ -288,7 +306,7 @@ const update = { state: 'idle', version: null, percent: 0, error: null }; // idl
 let updater = null;
 function pushUpdate(patch) {
   Object.assign(update, patch);
-  if (win && !win.isDestroyed()) win.webContents.send('update:status', { ...update, current: app.getVersion() });
+  if (win && !win.isDestroyed()) win.webContents.send('update:status', { ...update, current: APP_VERSION });
 }
 function initUpdater() {
   if (!app.isPackaged) { update.state = 'dev'; return; } // en développement (npm start) : pas de mise à jour
@@ -308,11 +326,11 @@ function initUpdater() {
   setTimeout(check, 8000);              // quelques secondes après le démarrage
   setInterval(check, 4 * 60 * 60 * 1000); // puis toutes les 4 heures
 }
-handle('update:status', () => ({ ...update, current: app.getVersion() }));
+handle('update:status', () => ({ ...update, current: APP_VERSION }));
 handle('update:check', async () => {
-  if (!updater) return { ...update, current: app.getVersion() };
+  if (!updater) return { ...update, current: APP_VERSION };
   try { await updater.checkForUpdates(); } catch {}
-  return { ...update, current: app.getVersion() };
+  return { ...update, current: APP_VERSION };
 });
 handle('update:install', () => {
   if (!updater || update.state !== 'ready') return false;
@@ -332,7 +350,13 @@ handle('vault:change', (_e, oldPw, newPw) => vaultChange(oldPw, newPw));
 handle('vault:reset', (_e, confirm) => { if (confirm !== 'EFFACER') throw new Error('Confirmation invalide'); return vaultReset(); });
 
 // ---------- Réglages (IPC) ----------
-handle('settings:get', () => ({ ...settings }));
+handle('settings:get', () => ({ ...settings, langResolved: uiLang() }));
+handle('settings:lang', (_e, lang) => {
+  if (!LANGS.includes(lang)) throw new Error('Langue invalide');
+  settings.lang = lang;
+  saveSettings();
+  return { ...settings, langResolved: uiLang() };
+});
 handleU('settings:set', async (_e, s) => {
   if (!s || typeof s !== 'object') throw new Error('Données invalides');
   if ('autoLockMinutes' in s) {
@@ -341,10 +365,11 @@ handleU('settings:set', async (_e, s) => {
     settings.autoLockMinutes = n;
   }
   if ('lockOnScreenLock' in s) settings.lockOnScreenLock = !!s.lockOnScreenLock;
+  if ('lang' in s && LANGS.includes(s.lang)) settings.lang = s.lang;
   // Choix par défaut des nouvelles sessions (chaque session garde ensuite son propre choix)
   if ('saveSecrets' in s) settings.saveSecrets = !!s.saveSecrets;
   saveSettings();
-  return { ...settings };
+  return { ...settings, langResolved: uiLang() };
 });
 
 // ---------- Sessions ----------
@@ -410,7 +435,7 @@ function defaultSnippets() {
     ['Mises à jour (Debian/Ubuntu)', 'sudo apt update && sudo apt upgrade'],
     ['Conteneurs Docker', 'docker ps -a'],
   ];
-  return d.map(([name, command]) => ({ id: crypto.randomUUID(), name, command }));
+  return d.map(([name, command]) => ({ id: crypto.randomUUID(), name: tm(name), command }));
 }
 handleU('snippets:list', () => vdata.snippets);
 handleU('snippets:save', async (_e, s) => {
@@ -440,10 +465,10 @@ handleU('sessions:delete', async (_e, id) => {
 
 handle('dialog:pickKey', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choisir une clé privée',
+    title: tm('Choisir une clé privée'),
     defaultPath: path.join(os.homedir(), '.ssh'),
     properties: ['openFile', 'showHiddenFiles'],
-    filters: [{ name: 'Clés', extensions: ['*'] }],
+    filters: [{ name: tm('Clés'), extensions: ['*'] }],
   });
   return r.canceled ? null : r.filePaths[0];
 });
@@ -812,7 +837,7 @@ async function ensureRemoteDir(s, p) {
 // ---------- Téléchargement (fichier ou dossier complet) ----------
 async function downloadDir(s, connId, remote) {
   const name = P.basename(remote);
-  const r = await dialog.showOpenDialog(win, { title: `Télécharger le dossier « ${name} » dans…`, defaultPath: downloadsDir(), properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: tm('Télécharger le dossier « {0} » dans…', name), defaultPath: downloadsDir(), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths?.length) return null;
   const dest = uniqueLocalPath(path.join(r.filePaths[0], safeLocalName(name)));
   const tree = await walkRemote(s, remote);
@@ -841,7 +866,7 @@ handleS('sftp:download', async (_e, connId, remote) => {
   const st = await sftpCall(s, 'stat', remote);
   if (kindOf(st.mode) === 'dir') return downloadDir(s, connId, remote);
   const name = P.basename(remote);
-  const r = await dialog.showSaveDialog(win, { title: `Télécharger « ${name} »`, defaultPath: path.join(downloadsDir(), safeLocalName(name)) });
+  const r = await dialog.showSaveDialog(win, { title: tm('Télécharger « {0} »', name), defaultPath: path.join(downloadsDir(), safeLocalName(name)) });
   if (r.canceled || !r.filePath) return null;
   const local = r.filePath;
   return startTransfer({
@@ -898,8 +923,8 @@ async function uploadFiles(connId, dir, localPaths, overwrite) {
 handleS('sftp:upload', (_e, connId, dir, localPaths, overwrite) => uploadFiles(connId, dir, localPaths, !!overwrite));
 handleS('sftp:uploadPick', async (_e, connId, dir, folders) => {
   const r = await dialog.showOpenDialog(win, folders
-    ? { title: 'Envoyer un dossier', properties: ['openDirectory', 'multiSelections'] }
-    : { title: 'Envoyer des fichiers', properties: ['openFile', 'multiSelections'] });
+    ? { title: tm('Envoyer un dossier'), properties: ['openDirectory', 'multiSelections'] }
+    : { title: tm('Envoyer des fichiers'), properties: ['openFile', 'multiSelections'] });
   if (r.canceled || !r.filePaths.length) return null;
   return uploadFiles(connId, dir, r.filePaths, false);
 });

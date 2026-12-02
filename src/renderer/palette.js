@@ -51,26 +51,26 @@ function fuzzy(q, text) {
 function palItems() {
   const items = [];
   const tab = state.tabs.get(state.active);
-  const labels = { connecting: 'Connexion…', ready: 'Connecté', closed: 'Déconnecté' };
+  const labels = { connecting: tr('Connexion…'), ready: tr('Connecté'), closed: tr('Déconnecté') };
 
   for (const t of state.tabs.values()) {
-    items.push({ group: 'Onglets ouverts', type: '@', icon: 'tab', color: t.color, title: t.title, sub: labels[t.status],
-      hint: t.id === state.active ? 'actif' : '', run: () => activate(t.id) });
+    items.push({ group: tr('Onglets ouverts'), type: '@', icon: 'tab', color: t.color, title: t.title, sub: labels[t.status],
+      hint: t.id === state.active ? tr('actif') : '', run: () => activate(t.id) });
   }
   for (const s of state.sessions) {
     const open = [...state.tabs.values()].find((t) => t.target.sessionId === s.id && t.status !== 'closed');
-    items.push({ group: 'Serveurs', type: '@', kind: 'session', icon: 'server', color: s.color, title: s.name,
+    items.push({ group: tr('Serveurs'), type: '@', kind: 'session', icon: 'server', color: s.color, title: s.name,
       sub: `${s.username}@${s.host}${s.port !== 22 ? ':' + s.port : ''} · ${s.group}`,
-      search: `${s.name} ${s.username}@${s.host} ${s.group}`, hint: open ? 'ouvert' : '',
+      search: `${s.name} ${s.username}@${s.host} ${s.group}`, hint: open ? tr('ouvert') : '',
       run: (m) => (open && !m.shift ? activate(open.id) : openTab({ sessionId: s.id }, s.name, s.color)) });
   }
   for (const sn of pal.snippets) {
-    items.push({ group: 'Commandes enregistrées', type: '!', kind: 'snippet', snippet: sn, icon: 'cmd', title: sn.name,
-      sub: sn.command.split('\n')[0] + (sn.command.includes('\n') ? ' …' : ''), search: `${sn.name} ${sn.command}`,
+    items.push({ group: tr('Commandes enregistrées'), type: '!', kind: 'snippet', snippet: sn, icon: 'cmd', title: tr(sn.name),
+      sub: sn.command.split('\n')[0] + (sn.command.includes('\n') ? ' …' : ''), search: `${tr(sn.name)} ${sn.name} ${sn.command}`,
       run: (m) => runSnippet(sn, m.ctrl) });
   }
 
-  const A = (title, icon, run, hint = '') => items.push({ group: 'Actions', type: '>', icon, title, run, hint });
+  const A = (title, icon, run, hint = '') => items.push({ group: tr('Actions'), type: '>', icon, title: tr(title), run, hint: tr(hint) });
   A('Nouvelle session', 'plus', () => openSessionModal(), 'Ctrl+Shift+N');
   A('Connexion rapide…', 'arrow', () => $('#quick').focus());
   A('Enregistrer une nouvelle commande', 'save', () => saveSnippetFlow());
@@ -112,7 +112,7 @@ function highlight(text, idx) {
 }
 function palRender() {
   const { prefix, q } = palParse();
-  $('#pal-mode').textContent = prefix ? PREFIXES[prefix] : '';
+  $('#pal-mode').textContent = prefix ? tr(PREFIXES[prefix]) : '';
   $('#pal-mode').classList.toggle('hidden', !prefix);
   document.querySelectorAll('#pal-filters button').forEach((b) => b.classList.toggle('on', b.dataset.p === prefix));
 

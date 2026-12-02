@@ -360,7 +360,7 @@ function safeFit(tab) { try { tab.fit.fit(); } catch {} }
 async function connect(tab) {
   const t = { ...tab.target };
   const s = t.sessionId ? state.sessions.find((x) => x.id === t.sessionId) : null;
-  if (t.sessionId && !s) { tab.term.writeln('\x1b[31mSession introuvable.\x1b[0m'); return setStatus(tab, 'closed'); }
+  if (t.sessionId && !s) { tab.term.writeln(`\x1b[31m${tr('Session introuvable.')}\x1b[0m`); return setStatus(tab, 'closed'); }
   const host = s ? s.host : t.host, user = s ? s.username : t.username;
   const auth = (s ? s.auth : t.auth) || 'password';
 
@@ -377,7 +377,7 @@ async function connect(tab) {
   tab.connId = crypto.randomUUID();
   state.byConn.set(tab.connId, tab);
   setStatus(tab, 'connecting');
-  tab.term.writeln(`\x1b[90m→ Connexion à ${user}@${host}…\x1b[0m`);
+  tab.term.writeln(`\x1b[90m${tr(`→ Connexion à ${user}@${host}…`)}\x1b[0m`);
   safeFit(tab);
   try {
     await api.connect({ ...t, id: tab.connId, cols: tab.term.cols, rows: tab.term.rows });
@@ -388,15 +388,15 @@ async function connect(tab) {
     if (msg === 'LOCKED') return setStatus(tab, 'closed');
     // Clé protégée : on demande la passphrase (jamais mémorisée si l'option est désactivée)
     if (msg === 'NEED_PASSPHRASE' || msg === 'BAD_PASSPHRASE') {
-      if (msg === 'BAD_PASSPHRASE') tab.term.writeln('\x1b[33m  Passphrase incorrecte.\x1b[0m');
+      if (msg === 'BAD_PASSPHRASE') tab.term.writeln(`\x1b[33m  ${tr('Passphrase incorrecte.')}\x1b[0m`);
       const r = await askUser({ title: 'Passphrase de la clé', text: `${user}@${host}\nLa clé privée est protégée.`, prompts: [{ prompt: 'Passphrase', echo: false }], ok: 'Déverrouiller la clé' });
       if (r && r[0]) { tab.passphrase = r[0]; return connect(tab); }
       tab.passphrase = null;
     } else {
-      tab.term.writeln(`\x1b[31m✖ ${msg}\x1b[0m`);
+      tab.term.writeln(`\x1b[31m✖ ${tr(msg)}\x1b[0m`);
     }
     setStatus(tab, 'closed');
-    tab.term.writeln('\x1b[90m[Appuie sur Entrée pour réessayer]\x1b[0m');
+    tab.term.writeln(`\x1b[90m${tr('[Appuie sur Entrée pour réessayer]')}\x1b[0m`);
   }
 }
 
@@ -463,10 +463,10 @@ api.onStatus((connId, st, msg) => {
   const tab = state.byConn.get(connId);
   if (!tab) return;
   if (st === 'ready') { setStatus(tab, 'ready'); tab.term.focus(); }
-  else if (st === 'info') tab.term.writeln(`\x1b[36mℹ ${msg}\x1b[0m`);
+  else if (st === 'info') tab.term.writeln(`\x1b[36mℹ ${tr(msg)}\x1b[0m`);
   else if (st === 'error') {
-    tab.term.writeln(`\r\n\x1b[31m✖ ${msg}\x1b[0m`);
-    if (/authentication|auth/i.test(msg)) { tab.forcePrompt = true; tab.term.writeln('\x1b[33m  Identifiants refusés.\x1b[0m'); }
+    tab.term.writeln(`\r\n\x1b[31m✖ ${tr(msg)}\x1b[0m`);
+    if (/authentication|auth/i.test(msg)) { tab.forcePrompt = true; tab.term.writeln(`\x1b[33m  ${tr('Identifiants refusés.')}\x1b[0m`); }
   }
 });
 // Questions du serveur (2FA / OTP…) — traitées une par une
@@ -495,7 +495,7 @@ api.onClosed((connId) => {
   if (!tab || tab.connId !== connId) return;
   tab.connId = null;
   setStatus(tab, 'closed');
-  tab.term.writeln('\r\n\x1b[90m[Session fermée — appuie sur Entrée pour reconnecter]\x1b[0m');
+  tab.term.writeln(`\r\n\x1b[90m${tr('[Session fermée — appuie sur Entrée pour reconnecter]')}\x1b[0m`);
 });
 
 // ---------- Connexion rapide ----------
@@ -644,6 +644,7 @@ function initLock() {
 async function openSettings() {
   state.settings = await api.getSettings();
   $('#set-autolock').value = String(state.settings.autoLockMinutes);
+  $('#set-lang').value = state.settings.lang || 'auto';
   $('#set-screenlock').checked = state.settings.lockOnScreenLock;
   $('#set-secrets').checked = state.settings.saveSecrets;
   $('#modal-settings').classList.remove('hidden');
@@ -718,8 +719,28 @@ function redrawTerminals() {
 document.fonts?.addEventListener?.('loadingdone', redrawTerminals);
 
 // ---------- Init ----------
+// ---------- Langue ----------
+// Après un changement de langue : on redessine ce qui est construit par le code
+function onLangChange() {
+  renderSessions();
+  updateStatusbar();
+  if (typeof upd !== 'undefined' && upd.s) renderUpdate(upd.s);
+  for (const t of state.tabs.values()) if (t.sftp?.open) renderSftp(t);
+  document.querySelectorAll('.lang-switch button').forEach((b) => b.classList.toggle('on', b.dataset.lang === I18N.lang));
+  const sel = $('#set-lang');
+  if (sel && state.settings) sel.value = state.settings.lang || 'auto';
+}
+async function changeLang(lang) {
+  try { state.settings = await api.setLanguage(lang); setLang(state.settings.langResolved); }
+  catch (e) { toast(cleanErr(e), 'error'); }
+}
+
 async function init() {
   document.body.classList.add('os-' + api.platform);
+  // Langue appliquée avant d'afficher quoi que ce soit
+  try { state.settings = await api.getSettings(); setLang(state.settings.langResolved); } catch {}
+  document.querySelectorAll('.lang-switch button').forEach((b) => b.addEventListener('click', () => changeLang(b.dataset.lang)));
+  $('#set-lang').addEventListener('change', (e) => changeLang(e.target.value));
   preloadTerminalFont().then(redrawTerminals);
   initThemes();
   initSessionModal();

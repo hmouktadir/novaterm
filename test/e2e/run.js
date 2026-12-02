@@ -21,6 +21,8 @@ fs.writeFileSync(path.join(USERDATA, 'sessions.json'), JSON.stringify([{
   username: 'admin', auth: 'password', keyPath: '', password: 'b64:' + Buffer.from('secret-legacy').toString('base64'), passphrase: '',
 }]));
 fs.writeFileSync(path.join(USERDATA, 'known_hosts.json'), JSON.stringify({ 'prod.exemple.ma:22': 'SHA256:ancien' }));
+// Interface en français pour les tests (sinon un Windows en anglais, comme celui de GitHub Actions, la passerait en anglais)
+fs.writeFileSync(path.join(USERDATA, 'settings.json'), JSON.stringify({ lang: 'fr' }));
 
 // Dossier servi par le faux serveur SFTP
 const SFTP_ROOT = path.join(TMP, 'sftp-root');
@@ -462,6 +464,51 @@ test('journal de diagnostic — événements notés, aucun mot de passe', () => 
   assert.match(log, /\[démarrage\]/);
   assert.match(log, /\[ssh connecté\] 127\.0\.0\.1/);
   for (const secret of ['secret-legacy', 'passphrase-de-bob', 'pw"', MASTER, NEW_MASTER, '123456']) assert.ok(!log.includes(secret), `secret trouvé dans le journal : ${secret}`);
+});
+
+// =====================================================================
+//  LANGUE
+// =====================================================================
+test('langue — passer en anglais traduit toute l\'interface', async () => {
+  await js(`changeLang('en')`);
+  assert.equal(await js(`document.documentElement.lang`), 'en');
+  assert.match(await js(`document.querySelector('#btn-sftp').textContent`), /Files/);
+  assert.equal(await js(`document.querySelector('#quick').placeholder`), 'Quick connect: user@host:port');
+  assert.match(await js(`document.querySelector('#count').textContent`), /^\d+ sessions?$/);
+  await js(`openSessionModal(); 0`);
+  assert.equal(await js(`document.querySelector('#ms-title').textContent`), 'New session');
+  assert.equal(await js(`document.querySelector('#btn-save-connect').textContent`), 'Save & connect');
+  await js(`closeModals(); 0`);
+});
+
+test('langue — les messages du moteur et de la palette sont traduits', async () => {
+  await js(`api.saveSession({ host: 'mauvais hôte', username: 'a' }).catch(e => toast(cleanErr(e), 'error')); 0`);
+  await sleep(150);
+  assert.equal(await js(`document.querySelector('#toast').textContent`), 'Invalid host');
+  await js(`openPalette(); 0`);
+  await waitFor(`pal.open`);
+  await js(`(() => { const i = document.querySelector('#pal-input'); i.value = '!disk'; i.dispatchEvent(new Event('input')); })(); 0`);
+  assert.equal(await js(`pal.flat[0]?.title`), 'Disk usage', 'la recherche fonctionne avec les noms anglais');
+  await js(`closePalette(); 0`);
+});
+
+test('langue — écran de verrouillage en anglais, données jamais traduites', async () => {
+  await js(`api.saveSession({ host: 'srv.exemple.ma', username: 'u', name: 'Général', group: 'Mémoire' }).then(() => loadSessions())`);
+  assert.match(await js(`[...document.querySelectorAll('.session .name')].map(n => n.textContent).join(',')`), /Général/, 'un nom de session reste tel quel');
+  await js(`api.vaultLock(); 0`);
+  await waitFor(visible('#lock'));
+  assert.equal(await js(`document.querySelector('#lock-title').textContent`), 'NovaTerm is locked');
+  assert.equal(await js(`document.querySelector('#lock-btn').textContent`), 'Unlock');
+  assert.equal(await js(`api.vaultUnlock('${NEW_MASTER}')`), true);
+  await js(`afterUnlock()`);
+});
+
+test('langue — revenir au français restaure les textes d\'origine', async () => {
+  await js(`changeLang('fr')`);
+  assert.equal(await js(`document.documentElement.lang`), 'fr');
+  assert.match(await js(`document.querySelector('#btn-sftp').textContent`), /Fichiers/);
+  assert.equal(await js(`document.querySelector('#quick').placeholder`), 'Connexion rapide : utilisateur@hôte:port');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(USERDATA, 'settings.json'), 'utf8')).lang, 'fr', 'le choix est enregistré');
 });
 
 test('coffre — réinitialisation : exige la confirmation EFFACER', async () => {
