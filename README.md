@@ -11,7 +11,7 @@ Sessions chiffrées, onglets, palette de commandes, navigateur de fichiers SFTP.
 [![Téléchargements](https://img.shields.io/github/downloads/hmouktadir/novaterm/total?color=22d3ee&label=t%C3%A9l%C3%A9chargements)](https://github.com/hmouktadir/novaterm/releases)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-61%20r%C3%A9ussis-34d399)
+[![Tests](https://github.com/hmouktadir/novaterm/actions/workflows/tests.yml/badge.svg)](https://github.com/hmouktadir/novaterm/actions/workflows/tests.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-94a3b8)](LICENSE)
 
 ### [⬇️ Télécharger l'installateur Windows](https://github.com/hmouktadir/novaterm/releases/latest)
