@@ -701,9 +701,26 @@ async function generateKeyFlow(defaultName = '') {
   return k;
 }
 
+// ---------- Police du terminal ----------
+// xterm met en cache le dessin de chaque lettre. Si une police (ex. Cascadia Code en gras) se charge
+// après coup, les lettres déjà en cache gardent la police de secours → texte espacé. On précharge
+// donc la police, et on vide le cache dès qu'une police finit de se charger.
+function preloadTerminalFont() {
+  if (!document.fonts?.load) return Promise.resolve();
+  const loads = ['', 'bold ', 'italic ', 'bold italic '].map((s) => document.fonts.load(`${s}14px "Cascadia Code"`).catch(() => {}));
+  return Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 1500))]);
+}
+function redrawTerminals() {
+  for (const t of state.tabs.values()) {
+    try { t.term.clearTextureAtlas(); t.term.refresh(0, t.term.rows - 1); safeFit(t); } catch {}
+  }
+}
+document.fonts?.addEventListener?.('loadingdone', redrawTerminals);
+
 // ---------- Init ----------
 async function init() {
   document.body.classList.add('os-' + api.platform);
+  preloadTerminalFont().then(redrawTerminals);
   initThemes();
   initSessionModal();
   initLock();
