@@ -543,11 +543,22 @@ async function run() {
     }
   }
   console.log(`\n${tests.length - failed}/${tests.length} tests réussis en ${((Date.now() - t0) / 1000).toFixed(1)} s${failed ? ` — ${failed} ÉCHEC(S)` : ''}\n`);
+  finished = true;
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
   app.exit(failed ? 1 : 0);
 }
 
+// Si l'application se ferme avant la fin des tests, c'est un ÉCHEC (et pas un succès silencieux)
+let finished = false;
+app.on('before-quit', (e) => {
+  if (finished) return;
+  e.preventDefault();
+  console.log('\n  ✖ L\'application s\'est fermée AVANT la fin des tests (fenêtre fermée ou plantage)\n');
+  app.exit(1);
+});
+
 app.on('browser-window-created', (_e, w) => {
+  w.on('closed', () => { if (!finished) console.log('  ✖ La fenêtre de test a été fermée pendant les tests'); });
   wc = w.webContents;
   wc.once('did-finish-load', () => setTimeout(() => run().catch((e) => { console.error(e); app.exit(1); }), 500));
 });
