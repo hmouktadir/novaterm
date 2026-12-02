@@ -130,7 +130,7 @@ Interface en **français** ou en **anglais** : automatique (langue de Windows) o
 
 Pour vérifier que le fichier n'a pas été modifié, compare son empreinte avec celle indiquée dans la version :
 ```powershell
-Get-FileHash .\NovaTerm-Setup-0.3.0.exe -Algorithm SHA256
+Get-FileHash .\NovaTerm-Setup-0.3.1.exe -Algorithm SHA256
 ```
 
 ### 🔄 Mises à jour automatiques
