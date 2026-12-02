@@ -296,6 +296,7 @@ function initUpdater() {
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
   updater.allowPrerelease = false;
+  updater.disableWebInstaller = true; // on publie un installateur complet, pas un « web installer »
   updater.logger = { info: (m) => logLine('[maj]', String(m)), warn: (m) => logLine('[maj] attention', String(m)), error: (m) => logLine('[maj] erreur', String(m)), debug() {} };
   updater.on('checking-for-update', () => pushUpdate({ state: 'checking', error: null }));
   updater.on('update-available', (i) => pushUpdate({ state: 'downloading', version: i.version, percent: 0 }));
