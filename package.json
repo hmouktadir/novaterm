@@ -13,7 +13,8 @@
     "dist": "electron-builder --win nsis",
     "dist:all": "electron-builder -wml",
     "screenshots": "electron scripts/screenshots.js",
-    "release": "node scripts/release.js"
+    "release": "node scripts/release.js",
+    "installer-images": "electron scripts/installer-images.js"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -39,11 +40,24 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "fr_FR"
+      ],
+      "displayLanguageSelector": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
       "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
       "shortcutName": "NovaTerm",
+      "runAfterFinish": true,
+      "include": "build/installer.nsh",
       "artifactName": "NovaTerm-Setup-${version}.${ext}"
     },
     "directories": {

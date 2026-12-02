@@ -13,3 +13,6 @@ Thumbs.db
 # Paramètres locaux de l'éditeur
 .vscode/
 .claude/settings.local.json
+
+# Aperçus des images de l'installateur (générés par scripts/installer-images.js)
+build/*.preview.png
