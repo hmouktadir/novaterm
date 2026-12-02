@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'" />
+  <title>NovaTerm</title>
+  <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="sftp.css" />
+</head>
+<body>
+  <!-- Barre de titre -->
+  <header id="topbar">
+    <div class="brand"><img class="logo" src="../assets/logo.svg" alt="" draggable="false" /> NovaTerm</div>
+    <div class="quick">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <input id="quick" placeholder="Connexion rapide : utilisateur@hôte:port" spellcheck="false" />
+      <button id="btn-palette" class="kbd-btn" title="Palette de commandes (Ctrl+K)" type="button"><kbd>Ctrl</kbd><kbd>K</kbd></button>
+    </div>
+    <button id="btn-settings" class="top-btn" title="Sécurité et réglages" aria-label="Réglages">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button id="btn-lock" class="top-btn" title="Verrouiller (Ctrl+Shift+L)" aria-label="Verrouiller">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16.5" r="1.2"/></svg>
+    </button>
+    <select id="theme" title="Thème"></select>
+  </header>
+
+  <div id="app">
+    <!-- Sidebar sessions -->
+    <aside id="sidebar">
+      <div class="side-head">
+        <input id="search" placeholder="Rechercher…" spellcheck="false" />
+        <button id="btn-new" class="btn primary" title="Nouvelle session">+</button>
+      </div>
+      <div id="session-list"></div>
+      <div class="side-foot">
+        <span id="count">0 session</span>
+        <span class="kbd-hint">Double-clic pour se connecter</span>
+      </div>
+    </aside>
+
+    <!-- Zone principale -->
+    <main id="main">
+      <nav id="tabs"></nav>
+      <section id="terminals">
+        <div id="empty">
+          <img class="empty-logo" src="../assets/logo.svg" alt="NovaTerm" draggable="false" />
+          <h1>Bienvenue sur NovaTerm</h1>
+          <p>Choisis une session à gauche, ou tape <code>user@hôte</code> dans la barre du haut.</p>
+          <div class="shortcuts">
+            <div><kbd>Ctrl</kbd>+<kbd>K</kbd><span>Palette : serveurs, commandes, actions</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd><span>Fichiers du serveur (SFTP)</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd><span>Copier / coller</span></div>
+            <div><kbd>Clic droit</kbd><span>Coller (comme PuTTY)</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd><span>Fermer l'onglet</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>Tab</kbd><span>Onglet suivant</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd><span>Taille du texte</span></div>
+          </div>
+        </div>
+      </section>
+      <footer id="statusbar">
+        <span id="st-conn">Aucune connexion</span>
+        <span class="spacer"></span>
+        <button id="btn-sftp" class="sb-btn" title="Navigateur de fichiers SFTP (Ctrl+Shift+E)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Fichiers</button>
+        <span id="st-size"></span>
+        <span>UTF-8</span>
+        <span>xterm-256color</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modale session -->
+  <div id="modal-session" class="modal hidden">
+    <form class="card" id="form-session" autocomplete="off">
+      <h2 id="ms-title">Nouvelle session</h2>
+      <input type="hidden" name="id" />
+      <div class="grid">
+        <label class="span2">Nom<input name="name" placeholder="Serveur web prod" /></label>
+        <label class="span2">Groupe<input name="group" placeholder="Général" list="groups" /></label>
+        <datalist id="groups"></datalist>
+        <label class="span3">Hôte<input name="host" required placeholder="192.168.1.10 ou srv.exemple.ma" /></label>
+        <label>Port<input name="port" type="number" value="22" min="1" max="65535" /></label>
+        <label class="span4">Utilisateur<input name="username" required placeholder="root" /></label>
+        <label class="span4">Authentification
+          <div class="seg" id="auth-seg">
+            <button type="button" data-v="password" class="on">Mot de passe</button>
+            <button type="button" data-v="key">Clé privée</button>
+            <button type="button" data-v="agent">Agent SSH</button>
+          </div>
+          <input type="hidden" name="auth" value="password" />
+        </label>
+        <label class="span4 a-password">Mot de passe<input name="password" type="password" placeholder="Laisser vide pour le demander à chaque fois" /></label>
+        <label class="span4 a-key hidden">Fichier de clé (OpenSSH / PEM)
+          <div class="row"><input name="keyPath" placeholder="C:\Users\…\.ssh\id_ed25519" /><button type="button" class="btn" id="btn-key">Parcourir</button><button type="button" class="btn" id="btn-genkey" title="Créer une nouvelle clé ed25519 protégée">Générer</button></div>
+        </label>
+        <label class="span4 a-key hidden">Passphrase<input name="passphrase" type="password" placeholder="Optionnelle" /></label>
+        <label class="span4 remember-row a-secret">
+          <input type="checkbox" name="remember" class="switch" />
+          <span><b id="remember-label">Mémoriser le mot de passe dans le coffre</b><small id="remember-hint">Sinon, il te sera demandé à chaque connexion.</small></span>
+        </label>
+        <p class="span4 hint a-password" id="hint-keys"><span class="hint-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/></svg></span>Plus sûr : utilise une <b>clé SSH</b> protégée par passphrase plutôt qu'un mot de passe.</p>
+        <label class="span4">Couleur
+          <div class="colors" id="colors"></div>
+          <input type="hidden" name="color" value="#7c5cff" />
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Annuler</button>
+        <button type="button" class="btn" id="btn-save-connect">Enregistrer & connecter</button>
+        <button type="submit" class="btn primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modale mot de passe -->
+  <div id="modal-pw" class="modal hidden">
+    <form class="card small" id="form-pw">
+      <h2>Mot de passe</h2>
+      <p id="pw-target" class="muted"></p>
+      <input name="pw" type="password" autofocus />
+      <div class="actions">
+        <button type="button" class="btn" data-close>Annuler</button>
+        <button type="submit" class="btn primary">Se connecter</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modale générique : questions du serveur (2FA) / confirmation de collage -->
+  <div id="modal-ask" class="modal hidden">
+    <form class="card" id="form-ask" autocomplete="off">
+      <h2 id="ask-title"></h2>
+      <p id="ask-text" class="ask-text"></p>
+      <pre id="ask-pre" class="ask-pre hidden"></pre>
+      <div id="ask-fields" class="ask-fields"></div>
+      <div class="actions">
+        <span id="ask-defaults" class="actions-group">
+          <button type="button" class="btn" data-close>Annuler</button>
+          <button type="submit" class="btn primary" id="ask-ok">Valider</button>
+        </span>
+        <span id="ask-choices" class="actions-group"></span>
+      </div>
+    </form>
+  </div>
+
+  <!-- Réglages de sécurité -->
+  <div id="modal-settings" class="modal hidden">
+    <div class="card">
+      <h2 class="h-ico"><span class="h-badge"><svg class="ico" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>Sécurité</h2>
+      <div class="set-list">
+        <label class="set-row">
+          <span><b>Verrouillage automatique</b><small>Après une période d'inactivité sur l'ordinateur</small></span>
+          <select id="set-autolock">
+            <option value="5">5 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 heure</option>
+            <option value="0">Jamais (déconseillé)</option>
+          </select>
+        </label>
+        <label class="set-row">
+          <span><b>Verrouiller avec Windows</b><small>Quand tu fais Win+L ou que le PC se met en veille</small></span>
+          <input type="checkbox" id="set-screenlock" class="switch" />
+        </label>
+        <label class="set-row">
+          <span><b>Mémoriser les mots de passe par défaut</b><small>Choix proposé pour chaque nouvelle session (modifiable dans la session). Le plus sûr : clé SSH + passphrase non mémorisée.</small></span>
+          <input type="checkbox" id="set-secrets" class="switch" />
+        </label>
+      </div>
+      <div class="set-actions">
+        <button type="button" class="btn" id="btn-change-master">Changer le mot de passe maître</button>
+        <button type="button" class="btn" id="btn-genkey2">Générer une clé SSH</button>
+      </div>
+      <p class="hint"><span class="hint-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>Pour protéger aussi les serveurs (2FA, root interdit, IP autorisées…), consulte le guide <code>docs/securiser-serveurs.md</code>.</p>
+      <div class="actions"><button type="button" class="btn primary" data-close>Fermer</button></div>
+    </div>
+  </div>
+
+  <!-- Écran de verrouillage / création du coffre -->
+  <div id="lock" class="lock">
+    <form id="form-lock" class="lock-card" autocomplete="off">
+      <img class="lock-logo" src="../assets/logo.svg" alt="NovaTerm" draggable="false" />
+      <h1 id="lock-title">NovaTerm est verrouillé</h1>
+      <p id="lock-sub" class="lock-sub"></p>
+      <div class="pw-field">
+        <input type="password" id="lock-pw" class="lock-input" placeholder="Mot de passe maître" />
+        <button type="button" class="pw-eye" id="lock-eye" title="Afficher le mot de passe" aria-label="Afficher le mot de passe">
+          <svg class="ico eye-on" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="ico eye-off hidden" viewBox="0 0 24 24"><path d="M10.73 5.08a10.74 10.74 0 0 1 11.2 6.57 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.44 2.49"/><path d="M14.08 14.16a3 3 0 0 1-4.24-4.24"/><path d="M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14"/><path d="m2 2 20 20"/></svg>
+        </button>
+      </div>
+      <input type="password" id="lock-pw2" class="lock-input hidden" placeholder="Confirmer le mot de passe maître" />
+      <p id="lock-caps" class="lock-caps hidden">⇪ Verr. Maj est activé</p>
+      <div id="lock-meter" class="meter hidden"><i></i></div>
+      <label id="lock-ack" class="lock-ack hidden"><input type="checkbox" id="lock-ack-cb" /> J'ai compris : si j'oublie ce mot de passe, mes sessions enregistrées seront perdues.</label>
+      <p id="lock-err" class="lock-err"></p>
+      <button type="submit" class="btn primary" id="lock-btn">Déverrouiller</button>
+      <button type="button" class="linkbtn" id="lock-forgot">Mot de passe oublié ?</button>
+    </form>
+  </div>
+
+  <!-- Palette de commandes (Ctrl+K) -->
+  <div id="palette" class="palette hidden">
+    <div class="pal-box" role="dialog" aria-label="Palette de commandes">
+      <div class="pal-search">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="pal-input" placeholder="Rechercher un serveur, une commande, une action…" spellcheck="false" autocomplete="off" />
+        <span id="pal-mode" class="pal-mode hidden"></span>
+      </div>
+      <div class="pal-filters" id="pal-filters">
+        <button type="button" data-p="">Tout</button>
+        <button type="button" data-p="@"><b>@</b> Serveurs</button>
+        <button type="button" data-p="!"><b>!</b> Commandes</button>
+        <button type="button" data-p=">"><b>&gt;</b> Actions</button>
+      </div>
+      <div id="pal-list" class="pal-list"></div>
+      <div class="pal-foot" id="pal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Menu contextuel -->
+  <div id="ctx" class="ctx hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="themes.js"></script>
+  <script src="renderer.js"></script>
+  <script src="palette.js"></script>
+  <script src="sftp.js"></script>
+</body>
+</html>

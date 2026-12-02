@@ -1,0 +1,15 @@
+# Dépendances et fichiers générés
+node_modules/
+dist/
+
+# Journaux et fichiers temporaires
+*.log
+*.tmp
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Paramètres locaux de l'éditeur
+.vscode/
+.claude/settings.local.json
