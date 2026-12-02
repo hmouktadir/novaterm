@@ -24,10 +24,11 @@ const SIDEBAR = `
   </svg>
 </div>`;
 
+// Bandeau de la page de progression : sombre (fond du bandeau NSIS = #0b0f17), logo à droite
 const HEADER = `
-<div style="width:150px;height:57px;background:#ffffff;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:10px;box-sizing:border-box;font-family:${FONT}">
-  <div style="width:38px;height:38px;flex:none">${logo}</div>
-  <div style="color:#111724;font-size:16px;font-weight:700;letter-spacing:.2px">NovaTerm</div>
+<div style="width:150px;height:57px;background:linear-gradient(90deg,#0b0f17 0%,#141b2c 100%);display:flex;align-items:center;justify-content:flex-end;padding-right:12px;box-sizing:border-box;position:relative">
+  <div style="position:absolute;right:-10px;top:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(124,92,255,.45),transparent 65%)"></div>
+  <div style="width:40px;height:40px;position:relative;filter:drop-shadow(0 4px 10px rgba(124,92,255,.55))">${logo}</div>
 </div>`;
 
 // Image Electron (BGRA) → fichier BMP 24 bits (lignes de bas en haut, alignées sur 4 octets)

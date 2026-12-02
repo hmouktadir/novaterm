@@ -2,11 +2,38 @@
 ; Chargé automatiquement par electron-builder (build/installer.nsh).
 ;
 ; Mode actuel : installation « en un clic » (package.json → build.nsis.oneClick = true).
-; Seule la désinstallation (customUnInstall) est utilisée dans ce mode.
-; Les pages d'accueil / de fin ci-dessous et les images (installerSidebar / installerHeader)
-; servent si l'on repasse en mode assistant (oneClick = false).
+; Utilisé dans ce mode : la fenêtre de progression aux couleurs de NovaTerm (build/installer-style.nsh)
+; et la désinstallation (customUnInstall).
+; Les pages d'accueil / de fin et la barre latérale (installerSidebar) servent si l'on repasse
+; en mode assistant (oneClick = false).
+
+; ---------- Fenêtre de progression (installation en un clic) ----------
+; electron-builder affiche normalement un petit bandeau SpiderBanner, impossible à styliser.
+; Grâce au correctif patches/app-builder-lib+*.patch, la macro customOneClickWindow le remplace :
+; c'est la vraie page de progression de l'installateur qui s'affiche, stylisée par installer-style.nsh.
+!ifdef ONE_CLICK
+  !ifndef BUILD_UNINSTALLER
+    !define NV_HEADER_BMP "${BUILD_RESOURCES_DIR}\installerHeader.bmp"
+    !include "installer-style.nsh"
+
+    !macro customOneClickWindow
+      ; Texte affiché au-dessus de la barre (electron-builder masque ensuite les détails)
+      SetDetailsPrint textonly
+      DetailPrint "$(nvInstStatus)"
+      SetDetailsPrint none
+    !macroend
+  !endif
+!endif
+
 ; ---------- Textes (1033 = anglais, 1036 = français) ----------
 !macro customHeader
+  LangString nvInstTitle 1033 "Installing NovaTerm ${VERSION}"
+  LangString nvInstTitle 1036 "Installation de NovaTerm ${VERSION}"
+  LangString nvInstSub 1033 "Just a few seconds, NovaTerm will open."
+  LangString nvInstSub 1036 "Quelques secondes, NovaTerm va s'ouvrir."
+  LangString nvInstStatus 1033 "Copying files…"
+  LangString nvInstStatus 1036 "Copie des fichiers…"
+
   LangString nvWelcomeTitle 1033 "Welcome to NovaTerm ${VERSION}"
   LangString nvWelcomeTitle 1036 "Bienvenue dans NovaTerm ${VERSION}"
 

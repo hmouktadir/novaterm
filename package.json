@@ -7,13 +7,14 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "postinstall": "patch-package",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:e2e": "electron test/e2e/run.js",
     "dist": "electron-builder --win nsis",
     "dist:all": "electron-builder -wml",
-    "screenshots": "electron scripts/screenshots.js",
     "release": "node scripts/release.js",
+    "screenshots": "electron scripts/screenshots.js",
     "installer-images": "electron scripts/installer-images.js"
   },
   "dependencies": {
@@ -24,7 +25,8 @@
   },
   "devDependencies": {
     "electron": "^45.6.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "patch-package": "^8.0.1"
   },
   "build": {
     "appId": "com.mouktadir.novaterm",
