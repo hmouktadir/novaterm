@@ -1,6 +1,6 @@
 {
   "name": "novaterm",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Client SSH moderne inspiré de PuTTY — sessions, onglets, thèmes",
   "main": "src/main.js",
   "author": "Houssam MOUKTADIR",
